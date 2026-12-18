@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
 
     /** True once the board's script has put arrival times (or a "no buses" text) on the page. */
     private static final String READY_JS = "(function(){var b=document.body;if(!b)return false;"
+            + "if(document.querySelector('li.acc-bus,.fila'))return true;"
             + "var t=b.innerText||b.textContent||'';"
             + "return /\\d+\\s*(min|')|en parada|llegando|inminente|no hay|sin servicio|sin datos|sin informaci/i.test(t)})()";
     /** The board's HTML as it is now, with the content of same-site frames appended. */

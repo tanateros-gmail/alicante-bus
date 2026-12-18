@@ -617,17 +617,17 @@ const IN_APP=location.hostname==='appassets.androidplatform.net';
 const APK='https://github.com/tanateros-gmail/alicante-bus/releases/latest/download/alicante-bus.apk';
 const LIVE_EVERY=60;
 const REFRESH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>';
-const lineKey=x=>String(x).toUpperCase().replace(/^L[IÍ]N(?:EA)?\.?\s*/,'').replace(/\s+/g,'').replace(/^0+(?=\d)/,'');
+const lineKey=x=>String(x).toUpperCase().replace(/^(?:L[IÍ]NEA|L[IÍ]NIA|LINE|L[IÍ]N)\.?\s*/,'').replace(/\s+/g,'').replace(/^0+(?=\d)/,'');
 let lineIx=new Map();
 function indexLines(){lineIx=new Map();routes.forEach((r,i)=>{const k=lineKey(r.n);if(!lineIx.has(k)||(routes[lineIx.get(k)].src&&!r.src))lineIx.set(k,i)})}
 const LABEL=/^(?:l[ií]neas?|destinos?|direcci[oó]n|sentido|trayecto|tiempos?(?: de (?:llegada|espera))?|minutos?|llegadas?|pr[oó]ximos?|siguientes?|parada|bus|autob[uú]s)\s*:?$/i;
 function lineOf(c){c=String(c).trim();if(!c||c.length>9||LABEL.test(c))return null;const k=lineKey(c);
   if(lineIx.has(k))return k;return/^[A-Z]{0,2}-?\d{1,3}[A-Z]{0,2}$/.test(k)?k:null}
 function tParse(c){
-  c=String(c).trim().toLowerCase().replace(/\s+/g,' ').replace(/^(?:pr[oó]x(?:imo)?|sig(?:uiente)?|tiempo|llegada|espera)\s*[:.]?\s*/,'');let m;
+  c=String(c).trim().toLowerCase().replace(/\s+/g,' ').replace(/^(?:pr[oó]x(?:imo)?|sig(?:uiente)?|seg[uü]ent|next|then|luego|despu[eé]s|tiempo|llegada|espera)\s*[:.]?\s*/,'');let m;
   if(m=c.match(/^(?:\+|>|m[aá]s de)\s*(\d{1,3})\s*(?:min(?:uto)?s?\.?|m[ií]n\.?|'|′)?$/))return{m:+m[1],gt:true};
   if(m=c.match(/^(?:aprox\.?|~|en)?\s*(\d{1,3})\s*(?:min(?:uto)?s?\.?|m[ií]n\.?|'|′|m)$/))return{m:+m[1]};
-  if(/^(?:en (?:la )?parada|llegando|llega|inminente|ahora|ya|parado|<<|>>|<|>|\*{1,3})$/.test(c))return{m:0};
+  if(/^(?:en (?:la )?parada|llegando|llega|inminente|ahora|ya|parado|<{1,3}|>{1,3}|\*{1,3})$/.test(c))return{m:0};
   if(m=c.match(/^(?:a las\s*)?([01]?\d|2[0-3])[:h.]([0-5]\d)(?:\s*h)?$/)){const n=new Date();let d=(+m[1]*60+ +m[2])-(n.getHours()*60+n.getMinutes());if(d<-720)d+=1440;if(d<-3)return null;return{m:Math.max(0,d),at:m[1].padStart(2,'0')+':'+m[2]}}
   return null}
 function chunksOf(root){
@@ -653,6 +653,28 @@ function scanTables(doc){
       rows.push({line,dest:cd>=0?cellText(cells[cd]):'',t:ts})}
   }
   return rows}
+/* The Vectalia board: an accessible list (li.acc-bus: "Line 4", "Going to Cemetery",
+   "Arriving in 8 minutes", "Next one in 22 minutes", in the page's language) and the visual
+   rows (.fila: "8 min.", "next 22 min.", "CEMENTERIO", line number only as an image), same order. */
+function accTime(v){v=String(v||'').trim();if(!v)return null;let m=v.match(/(\d{1,3})\s*(?:min|')/i);if(m)return{m:+m[1]};
+  m=v.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/);if(m)return tParse(m[1]+':'+m[2]);
+  return/now|ahora|ara\b|llegando|arribant|en parada|at (?:the )?stop|inminent|imminent/i.test(v)?{m:0}:null}
+const imgLine=im=>{if(!im)return'';const a=(im.getAttribute('alt')||im.getAttribute('title')||'').trim();if(lineOf(a))return a;
+  const m=(im.getAttribute('src')||'').match(/([A-Z]{0,2}-?\d{1,3}[A-Z]{0,2})\.(?:png|gif|svg|jpe?g|webp)(?:\?|$)/i);return m?m[1]:''};
+function scanVectalia(doc){
+  const lis=[...doc.querySelectorAll('li.acc-bus')],fs=[...doc.querySelectorAll('.fila')];
+  if(!lis.length&&!fs.length)return null;
+  const rows=[],pair=lis.length===fs.length;
+  for(let i=0;i<Math.max(lis.length,fs.length);i++){
+    const li=lis[i],f=pair||!lis.length?fs[i]:null;let line='',dest='',t=[];
+    if(li){const lt=cellText(li.querySelector('.acc-linea')||li),m=lt.match(/([A-Z]{0,2}-?\d{1,3}[A-Z]{0,2})\s*$/i);line=m?m[1]:'';
+      dest=cellText(li.querySelector('.acc-dest')).replace(/^(?:going to|towards|to|va a|van a|hacia|direcci[oó]n|destino|cap a|va cap a|a)\s*:?\s+/i,'');
+      for(const c of['.acc-tiempo','.acc-sig']){const v=accTime(cellText(li.querySelector(c)));if(v)t.push(v)}}
+    if(f){const d=cellText(f.querySelector('.lin'));if(d)dest=d;
+      const ft=[tParse(cellText(f.querySelector('.tim p'))),tParse(cellText(f.querySelector('.tim .luego')))].filter(Boolean);if(ft.length)t=ft;
+      if(!line)line=imgLine(f.querySelector('.ico img'))||imgLine(f.querySelector('.lin img'))}
+    if(line&&t.length)rows.push({line,dest,t})}
+  return rows}
 const SPLIT=/^(?:l[ií]nea\s*)?(\S{1,6}?)\s*(?:[-–:·→>]\s*|\s+)(.+)$/i;
 function scanChunks(ch){
   const rows=[];let used=-1;
@@ -666,11 +688,11 @@ function scanChunks(ch){
     else if(i-1>used){const lm=ch[i-1].match(SPLIT);if(lm&&lineOf(lm[1]))rows.push({line:lm[1],dest:lm[2],t:ts})}
     used=j}
   return rows}
-const NOSVC=/no hay (?:servicio|autobuses|buses|veh[ií]culos|informaci[oó]n|previsi[oó]n|llegadas|estimaci|datos)|sin (?:servicio|informaci[oó]n|datos|previsi[oó]n|estimaci|llegadas)|fuera de servicio|no (?:existen|hay) (?:pr[oó]ximas|llegadas)/i;
+const NOSVC=/no (?:buses|arrivals|services) (?:expected|scheduled|available)|there are no (?:buses|arrivals)|no hi ha (?:servei|autobusos|previsi)|no hay (?:servicio|autobuses|buses|veh[ií]culos|informaci[oó]n|previsi[oó]n|llegadas|estimaci|datos)|sin (?:servicio|informaci[oó]n|datos|previsi[oó]n|estimaci|llegadas)|fuera de servicio|no (?:existen|hay) (?:pr[oó]ximas|llegadas)/i;
 function parseBoard(html){
   const doc=new DOMParser().parseFromString(html,'text/html');
   doc.querySelectorAll('script,style,noscript,template,select,option,textarea,iframe,svg,head').forEach(e=>e.remove());
-  const ch=chunksOf(doc.body);let rows=scanTables(doc);if(!rows.length)rows=scanChunks(ch);
+  const ch=chunksOf(doc.body);let rows=scanVectalia(doc)||[];if(!rows.length)rows=scanTables(doc);if(!rows.length)rows=scanChunks(ch);
   const by=new Map();
   for(const r of rows){const k=lineKey(r.line)+'|'+norm(r.dest);const o=by.get(k);if(o)o.t.push(...r.t);else by.set(k,{line:r.line.replace(/^l[ií]nea\s*/i,''),dest:r.dest.replace(/^[-–:·→>\s]+/,''),t:r.t.slice()})}
   const out=[...by.values()];for(const o of out)o.t.sort((a,b)=>a.m-b.m);out.sort((a,b)=>a.t[0].m-b.t[0].m||natural(a.line,b.line));
