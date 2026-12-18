@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e6261f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Автобусы">
+<title>Автобусы Аликанте</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e6261f'/%3E%3Crect x='14' y='14' width='36' height='30' rx='6' fill='%23fff'/%3E%3Crect x='18' y='19' width='28' height='12' rx='2' fill='%23e6261f'/%3E%3Ccircle cx='22' cy='49' r='4' fill='%23fff'/%3E%3Ccircle cx='42' cy='49' r='4' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://tile.openstreetmap.org">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111418,#eef1f4);--mut:light-dark(#5b6168,#9aa3ad);--line:light-dark(#e4e6e9,#272d35);--map:light-dark(#f2efe9,#1b2027);--card:light-dark(#ffffff,#171c23);--acc:#e6261f;--acc2:#0a5cff;--me:#1a73e8;--amber:#ffb400;--link:light-dark(#0a5cff,#7aa7ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+a{color:var(--link)}
+[hidden]{display:none!important}
+.mut{color:var(--mut)}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#app{position:fixed;inset:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;background:var(--map)}
+header{position:absolute;left:0;right:0;top:0;z-index:5;display:flex;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 0;pointer-events:none}
+header>*{pointer-events:auto}
+.sbox{flex:1;position:relative;max-width:560px}
+#q{width:100%;height:48px;border-radius:24px;border:1px solid var(--line);background:var(--card);font-size:16px;padding:0 16px 0 44px;box-shadow:0 2px 12px #0002;-webkit-appearance:none;appearance:none}
+.sbox>svg{position:absolute;left:15px;top:14px;width:20px;height:20px;color:var(--mut);pointer-events:none}
+.ib{flex:none;width:48px;height:48px;border-radius:24px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;box-shadow:0 2px 12px #0002;cursor:pointer;padding:0}
+.ib svg{width:22px;height:22px}
+.ib.on{color:var(--amber)}
+#locB.on{color:var(--me)}
+#locB.wait svg{animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.25}}
+#res{position:absolute;top:54px;left:0;right:0;background:var(--card);border:1px solid var(--line);border-radius:16px;max-height:min(60vh,520px);overflow:auto;box-shadow:0 10px 30px #0003}
+#res button,#res a{display:flex;width:100%;text-align:left;gap:10px;align-items:center;padding:8px 14px;border:0;border-bottom:1px solid var(--line);background:none;min-height:52px;cursor:pointer;text-decoration:none;color:var(--ink)}
+#res .t{flex:1;min-width:0}
+#res .t b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#res .t span{font-size:13px;color:var(--mut)}
+#res p{margin:0;padding:14px;color:var(--mut)}
+.mini{display:inline-grid;place-items:center;min-width:28px;height:22px;padding:0 5px;border-radius:6px;font-size:12px;font-weight:800;margin-right:3px}
+.ctl{position:absolute;right:12px;top:calc(env(safe-area-inset-top) + 70px);z-index:4;display:grid;gap:8px}
+.ctl .ib{font-size:24px;font-weight:600;line-height:1}
+#hlb{position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 68px);z-index:4;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 4px 4px 8px;box-shadow:0 2px 12px #0002;font-weight:600;max-width:calc(100% - 84px)}
+#hlb>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hlb button{border:0;background:none;width:40px;height:40px;cursor:pointer;display:grid;place-items:center}
+#hlb svg{width:18px;height:18px}
+.attr{position:absolute;right:0;bottom:0;z-index:3;font-size:11px;background:color-mix(in srgb,var(--card) 80%,transparent);padding:1px 6px;border-top-left-radius:6px;color:var(--mut)}
+.attr a{color:inherit}
+#lines{position:absolute;left:0;right:0;bottom:20px;z-index:4;display:flex;gap:6px;overflow-x:auto;padding:6px 12px;scrollbar-width:none}
+#lines::-webkit-scrollbar{display:none}
+.lc{flex:none;min-width:46px;height:38px;padding:0 8px;border-radius:10px;border:2px solid #fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 2px 8px #0003}
+.lc.on{outline:3px solid var(--ink);outline-offset:1px}
+#toast{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-weight:600;max-width:calc(100% - 32px);box-shadow:0 6px 20px #0004}
+</style>
+
+<div id="app">
+<canvas id="cv" aria-label="Карта остановок"></canvas>
+<header>
+  <div class="sbox">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+    <input id="q" type="search" placeholder="Остановка, номер или линия" autocomplete="off" enterkeyhint="search" aria-label="Поиск остановки">
+    <div id="res" hidden></div>
+  </div>
+  <button class="ib" id="favB" aria-label="Избранные остановки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>
+  <button class="ib" id="dataB" aria-label="Данные расписания"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></button>
+</header>
+<div id="hlb" hidden></div>
+<div class="ctl">
+  <button class="ib" id="locB" aria-label="Где я"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
+  <button class="ib" id="zin" aria-label="Приблизить">+</button>
+  <button class="ib" id="zout" aria-label="Отдалить">−</button>
+</div>
+<div id="lines" hidden></div>
+<div class="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · расписание Vectalia/NAP</div>
+<div id="toast" hidden role="status"></div>
+</div>
+
+<style>
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;max-height:62%;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -6px 28px #0003;padding:6px 14px calc(14px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+@media(min-width:820px){#sheet{left:12px;right:auto;width:440px;bottom:12px;border-radius:22px;max-height:calc(100% - 92px)}}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 6px}
+.shh{display:flex;align-items:center;gap:6px}
+.shh h2{flex:1;margin:0;font-size:22px;line-height:1.15;font-weight:800}
+.shh button{flex:none;width:44px;height:44px;border:0;background:none;border-radius:22px;cursor:pointer;display:grid;place-items:center}
+.shh button svg{width:22px;height:22px}
+.shh .fav.on{color:var(--amber)}
+.side{border:1.5px solid var(--line);border-radius:16px;margin:10px 0;overflow:hidden}
+.side.a{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.side.b{border-color:color-mix(in srgb,var(--acc2) 45%,var(--line))}
+.sh{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.pin{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--ink)}
+.a .pin{background:var(--acc)}.b .pin{background:var(--acc2)}
+.pin svg{width:18px;height:18px;transform:rotate(var(--b,0deg))}
+.sh b{display:block;font-size:13px;color:var(--mut);font-weight:600}
+.sh .sn{font-weight:800;line-height:1.25}
+.sh .sw{margin-left:auto;flex:none;border:1px solid var(--line);background:none;border-radius:12px;min-height:40px;padding:0 12px;cursor:pointer;font-size:14px;font-weight:600}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);margin:0}
+.row.off{opacity:.55}
+.chip{min-width:44px;height:38px;padding:0 8px;border-radius:9px;font-weight:800;font-size:16px;display:grid;place-items:center;border:0;cursor:pointer;grid-row:span 2}
+.chip.hl{outline:3px solid var(--ink);outline-offset:2px}
+.hd{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nx{font-weight:800;font-size:18px;text-align:right;white-space:nowrap;grid-row:span 2}
+.tt{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-top:1px solid var(--line);font-weight:800;color:var(--link);text-decoration:none}
+.live svg{width:18px;height:18px}
+#liveBox{border:1.5px solid var(--line);border-radius:16px;margin:10px 0;overflow:hidden}
+.lt{display:flex;gap:6px;padding:8px;flex-wrap:wrap}
+.lt button{min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:none;font-weight:700;font-size:14px;cursor:pointer}
+.lt button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lf{display:block;width:100%;height:310px;border:0;border-top:1px solid var(--line);background:#fff}
+.ll{display:flex;border-top:1px solid var(--line)}
+.ll .live{flex:1;border-top:0}
+.ll .gm{flex:none;display:flex;align-items:center;padding:0 14px;border:0;border-left:1px solid var(--line);background:none;font-weight:700;font-size:14px;text-decoration:none;color:var(--ink);cursor:pointer;min-height:50px}
+#liveBox .note{margin:0;padding:6px 12px 10px}
+.note{font-size:13px;color:var(--mut);margin:4px 2px 0}
+.near{display:flex;width:100%;align-items:center;gap:12px;padding:10px 4px;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer;min-height:56px}
+.near:first-child{border-top:0}
+.near .t{flex:1;min-width:0}
+.near .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.near .t span{font-size:13px;color:var(--mut)}
+.near .d{font-weight:800;white-space:nowrap}
+</style>
+
+<section id="sheet" hidden aria-live="polite">
+  <div class="grab"></div>
+  <div class="shh">
+    <h2 id="sName"></h2>
+    <button class="fav" id="sFav" aria-label="В избранное"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>
+    <button id="sClose" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div id="liveBox" hidden></div>
+  <div id="sBody"></div>
+  <p class="note" id="sNote">Минуты — по официальному расписанию. Реальное «через сколько» показывает онлайн-табло: та же страница, что открывается с QR-кода на остановке.</p>
+</section>
+
+<style>
+#setup{position:fixed;inset:0;z-index:10;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 18px calc(24px + env(safe-area-inset-bottom))}
+.su{max-width:620px;margin:0 auto}
+.su h1{font-size:clamp(32px,8vw,48px);line-height:1.05;margin:16px 0 8px;font-weight:800}
+.su .lead{font-size:17px;margin:0 0 18px}
+.su ol{padding:0;margin:0;list-style:none;display:grid;gap:12px;counter-reset:s}
+.su li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start;counter-increment:s}
+.su li::before{content:counter(s);width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800}
+.su li p{margin:5px 0 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;border-radius:14px;background:var(--acc);color:#fff;font-weight:800;cursor:pointer;border:0;margin-top:8px;position:relative;text-decoration:none}
+.btn.ghost{background:none;color:var(--ink);border:1.5px solid var(--line)}
+.btn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+#prog{min-height:24px;margin:16px 0 0;font-weight:600}
+#prog.err{color:var(--acc)}
+#finfo{margin:6px 0 0;font-size:14px}
+.su .fine{font-size:13px;margin-top:18px}
+</style>
+
+<section id="setup" hidden>
+  <div class="su">
+    <h1>Автобусы Аликанте</h1>
+    <p class="lead">Номера и места остановок уже внутри: нажми на остановку, и откроется её онлайн-табло (та же страница, что по QR-коду) и остановка напротив. Линии маршрутов и расписание подгружаются сами. Если не подгрузились, выбери архивы вручную.</p>
+    <ol>
+      <li><div><b>Городские автобусы (Vectalia)</b><p class="mut">Открытый GTFS городских линий, без регистрации: на странице нажми «Download Latest».</p><a class="btn ghost" href="https://mobilitydatabase.org/feeds/gtfs/mdb-2822" target="_blank" rel="noopener">Mobility Database ↗</a></div></li>
+      <li><div><b>Пригородные TAM: 21, 22, 23, 24, 38…</b><p class="mut">Их нет в городском фиде: они в открытом фиде межгородских автобусов Generalitat Valenciana (около 17 МБ). Расписание там только примерно на 2 недели вперёд, так что этот архив придётся обновлять.</p><a class="btn ghost" href="https://gvinterbus.gva.es/estatico/gtfs.zip" target="_blank" rel="noopener">Скачать архив GVA ↗</a> <a class="btn ghost" href="https://mobilitydatabase.org/feeds/gtfs/mdb-1870" target="_blank" rel="noopener">Страница фида ↗</a></div></li>
+      <li><div><b>Выбери скачанные .zip</b><p class="mut">Можно оба сразу или по одному: какой архив городской, а какой пригородный, приложение определит само. Разбор идёт прямо здесь, пригородный — секунд 10–20.</p><label class="btn">Выбрать файлы<input type="file" id="file" accept=".zip,.txt,application/zip,application/x-zip-compressed,text/plain" multiple></label></div></li>
+    </ol>
+    <p id="prog" role="status"></p>
+    <p id="finfo" class="mut"></p>
+    <button class="btn ghost" id="suClose" hidden>К карте</button>
+    <p class="fine mut">Карта © участники OpenStreetMap. Расписание: Vectalia / NAP (nap.transportes.gob.es), зеркало MobilityData.</p>
+  </div>
+</section>
+
+<span id="probe" hidden></span>
+
+<script type="module">
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LIVE='https://qr.vectalia.es/Alicante/consulta.aspx?p=';
+const TILE=(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+const WANT=new Set(['stops.txt','routes.txt','trips.txt','stop_times.txt','shapes.txt','calendar.txt','calendar_dates.txt','feed_info.txt','agency.txt']);
+const KX=111320,KY=110540;
+const ARROW='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>';
+const DOTI='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/></svg>';
+const EXT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const norm=s=>String(s).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const natural=(a,b)=>String(a).localeCompare(String(b),'es',{numeric:true});
+const tick=()=>new Promise(r=>setTimeout(r,0));
+const BASE=[["2501","MAISONNAVE-PORTUGAL",38.3434,-0.491749,0],["2503","LUCEROS-EL SABIO",38.3466,-0.489226,0],["2504","Mercado-Rambla",38.347934,-0.485203,1],["2505","San Antón",38.35106,-0.481189,1],["2506","Vázquez-Sapena",38.35231,-0.479108,1],["2507","MARQ-CASTILLO (TRAM)",38.3521,-0.476153,0],["2508","La Goteta",38.356433,-0.471066,1],["2509","Colegio Calasancio",38.358671,-0.468051,1],["2510","DÉNIA-JESUITAS",38.3615,-0.464988,0],["2511","DÉNIA-CONCHA ESPINA",38.3663,-0.459578,0],["2512","CAJA DE AHORROS",38.369,-0.457985,0],["2513","COMPLEJO VISTAHERMOSA",38.3727,-0.455761,0],["2514","ONCE",38.3825,-0.450771,0],["2515","DÉNIA-ESTACIÓN DE SERVICIO",38.3866,-0.447158,0],["2517","N332 - Audi",38.398021,-0.429395,1],["2518","N332 - Benimagrell",38.394516,-0.432258,1],["2520","Diagonal, 11",38.397781,-0.4319,1],["2521","Tomás Capelo, 3",38.398367,-0.433785,1],["2522","Mosén Pedro Mena, 20-22",38.397832,-0.435931,1],["2523","Mayor, 71",38.39911,-0.435947,1],["2529","N332 III - Motel Abril I",38.411245,-0.422612,1],["2530","N332 IV- La Font I",38.417414,-0.41528,1],["2531","Sant Ramón, 24",38.426492,-0.404101,1],["2532","Sant Ramón, 54",38.42788,-0.402335,1],["2534","San Bartolomé - Pza. Joan Pau II",38.430053,-0.38904,1],["2535","Avenida De La Generalitat, 36",38.427808,-0.396368,1],["2536","Avenida De La Generalitat, 56",38.428729,-0.394613,1],["2537","La Mar, 29",38.428667,-0.392972,1],["2538","San Bartolomé, 122",38.428898,-0.389878,1],["2539","San Bartolomé, 164",38.432203,-0.386505,1],["2540","San Bartolomé, 172",38.434731,-0.385132,1],["2541","La Almadraba, 9",38.437183,-0.381606,1],["2542","Cabo de Palos - Cementerio",38.43886,-0.381411,1],["2543","La Almadraba, 19",38.437192,-0.381757,1],["2544","San Bartolomé, 151",38.434026,-0.385338,1],["2545","San Bartolomé, 141",38.432234,-0.386681,1],["2546","San Bartolomé, 113",38.430039,-0.389224,1],["2548","Avenida De La Generalitat, 57",38.428689,-0.394871,1],["2549","Avenida De La Generalitat, 39",38.427873,-0.396429,1],["2550","Plaza de la Constitución, 4",38.429194,-0.397984,1],["2552","Sant Ramón, 81",38.427947,-0.402495,1],["2553","Sant Ramón, 33",38.426519,-0.404277,1],["2554","N332 - La Font II",38.417439,-0.415612,1],["2555","N332 - Motel Abril II",38.411284,-0.422884,1],["2562","Calle Tomás Capelo, 2",38.398228,-0.434064,1],["2563","Diagonal",38.397751,-0.432077,1],["2564","N332 - Sant Joan",38.395858,-0.431472,1],["2565","DÉNIA-HOGAR PROVINCIAL",38.3855,-0.449464,0],["2566","ONCE",38.3824,-0.451276,0],["2567","COMPLEJO VISTAHERMOSA",38.3727,-0.456187,0],["2568","DÉNIA-LA ENCINA",38.3706,-0.457345,0],["2569","CAJA DE AHORROS",38.3679,-0.458893,0],["2570","DÉNIA-ALBUFERETA",38.3651,-0.460753,0],["2571","DÉNIA-CLÍNICA VISTAHERMOSA",38.3624,-0.464155,0],["2573","Colegio Calasancio",38.358469,-0.468763,1],["2574","La Goteta",38.356531,-0.471227,1],["2575","CFPA Giner de los Ríos",38.355376,-0.473221,1],["2576","MARQ-I. Prieto",38.353192,-0.476202,1],["2577","Vázquez-Sapena",38.352445,-0.478871,1],["2578","San Antón",38.350617,-0.481683,1],["2579","Mercado-Jaime II",38.348232,-0.484787,1],["2584","El Vincle - Colegio",38.431827,-0.402765,1],["2585","Benidorm, 31",38.399001,-0.429672,1],["2589","El Vincle, 7",38.430489,-0.400488,1],["2590","El Vincle, 4",38.430525,-0.40024,1],["2598","DÉNIA-LAS BRISAS",38.3635,-0.461658,0],["2601","Estación-Salamanca",38.344076,-0.49474,1],["2602","ESTACIÓN-MAISONNAVE",38.3432,-0.49377,0],["2603","MUNTANYETA-SOTO",38.3442,-0.489162,0],["2604","MERCADO-EL SABIO",38.3474,-0.486647,0],["2606","RAMBLA-PORTAL DE ELCHE",38.3447,-0.483504,0],["2607","Puerta del Mar",38.344244,-0.479574,1],["2608","POSTIGUET-PASARELA",38.3465,-0.4767,0],["2609","LA MARINA (TRAM)",38.349,-0.473009,0],["2610","FINCA ADOC",38.3598,-0.452506,0],["2611","LA ISLETA (TRAM)",38.3619,-0.448254,0],["2612","PLAYA ALBUFERETA",38.3629,-0.441696,0],["2613","Condomina, 30",38.363402,-0.433842,1],["2614","Condomina, 36",38.363489,-0.430903,1],["2615","Condomina, 52",38.363731,-0.425598,1],["2616","Condomina, 64",38.364308,-0.42213,1],["2617","Estación - C. Social",38.426652,-0.396393,1],["2618","Cataluña, 27",38.364312,-0.417331,1],["2619","Cataluña, 17",38.363788,-0.41448,1],["2621","AV. BENIDORM (TRAM)",38.3661,-0.411829,0],["2622","FONTANA",38.3685,-0.411904,0],["2624","LONDRES (TRAM)",38.3711,-0.411949,0],["2625","CASTILLA",38.3734,-0.412015,0],["2627","Niza, 30 I",38.37838,-0.410353,1],["2628","Niza, 37 I",38.38174,-0.409786,1],["2629","Jaume I - Alboran",38.385437,-0.409139,1],["2635","Jaume I - Velázquez",38.408862,-0.402923,1],["2636","Jaume I, 44 - Murillo",38.411616,-0.401717,1],["2637","Jaume I, 22 - Rincón de la Zofra",38.413806,-0.398038,1],["2638","Jaume I, 3 - Cabo Verde",38.415545,-0.394016,1],["2639","San Bartolomé, 10",38.42044,-0.3921,1],["2640","San Bartolomé - Plaza Pescador",38.423875,-0.391376,1],["2641","Calle San Bartolomé, 78",38.426861,-0.390857,1],["2642","Calle Doctor Fleming, 60",38.427731,-0.397733,1],["2643","San Bartolomé, 51",38.426439,-0.3911,1],["2644","San Bartolomé, 33",38.423836,-0.39153,1],["2645","San Bartolomé, 5",38.420386,-0.392254,1],["2646","Jaume I - Rio Monnegre",38.41553,-0.394139,1],["2647","Jaime I, 20",38.413895,-0.397946,1],["2648","Jaime I, 38",38.412701,-0.401013,1],["2651","Fabraquer - Mongomit",38.408424,-0.408419,1],["2652","Fabraquer - Gingoler",38.404617,-0.409703,1],["2653","Fabraquer, 36 - Centro Comercial",38.398086,-0.413329,1],["2658","Ctra. Benimagrell - Plaza Olof Palme",38.3877,-0.412172,1],["2659","Jaume I - Alboran",38.385453,-0.409059,1],["2660","Niza, 37 II",38.381693,-0.409937,1],["2661","Niza, 30 II",38.378226,-0.41049,1],["2663","CASTILLA",38.3729,-0.412251,0],["2664","LONDRES (TRAM)",38.3705,-0.412187,0],["2666","FONTANA",38.3679,-0.412132,0],["2668","Benidorm, 5",38.365907,-0.413914,1],["2669","Benidorm, 18",38.365131,-0.418243,1],["2670","La Goleta, 23",38.362755,-0.42225,1],["2671","La Goleta II",38.362704,-0.42621,1],["2672","La Goleta, 3",38.36266,-0.429778,1],["2674","PLAYA ALBUFERETA",38.3634,-0.442252,0],["2675","LA ISLETA (TRAM)",38.3633,-0.447324,0],["2676","VISTAMAR",38.3614,-0.449452,0],["2677","FINCA ADOC",38.36,-0.452257,0],["2678","LA MARINA (TRAM)",38.3498,-0.472274,0],["2679","Fabraquer - Liceo Francés",38.400931,-0.41234,1],["2682","RAMBLA-SAN CRISTÓBAL",38.3464,-0.484234,0],["2685","POSTIGUET-PASARELA",38.347,-0.476455,0],["2687","Jaume I - Velázquez",38.408796,-0.403077,1],["2688","RAMBLA-PORTAL DE ELCHE",38.3448,-0.483475,0],["2691","Barcelona - Les Ancores",38.396903,-0.411958,1],["2692","Juan de la Cierva, 22 - Severo Ochoa",38.392163,-0.410427,1],["2693","Juan de la Cierva - Isaac Peral",38.389797,-0.410885,1],["2696","Juan de La Cierva - Barcelona",38.396497,-0.409583,1],["2697","Jaume I, 36",38.412695,-0.400894,1],["2700","IGLESIA DE SANTIAGO",38.3622,-0.437589,0],["2701","ALMADRABA",38.361,-0.432301,0],["2702","IES CAP DE L'HORTA",38.3594,-0.431487,0],["2703","VENECIA",38.3585,-0.429642,0],["2704","PALANGRE-LAS REDES",38.3589,-0.427364,0],["2705","PALANGRE-TRIDENTE",38.3592,-0.424057,0],["2706","PARQUE DEL CABO",38.3574,-0.422359,0],["2707","C.C. AZAHARA",38.3592,-0.419821,0],["2708","C.P. VORAMAR",38.3613,-0.419314,0],["2709","C.P. EL FARO",38.3593,-0.415182,0],["2710","CABO DE LAS HUERTAS-EL FARO",38.3575,-0.413395,0],["2711","LA DORADA",38.3615,-0.412576,0],["2712","PLAZA LA CORUÑA",38.3753,-0.411947,0],["2713","PLAYA HUERTAS",38.3627,-0.413243,0],["2714","CAMINO DEL FARO",38.3627,-0.416517,0],["2715","C.P. VORAMAR",38.3606,-0.419668,0],["2716","C.C. AZAHARA",38.3593,-0.42007,0],["2717","PARQUE DEL CABO",38.3573,-0.422177,0],["2718","PALANGRE-TRIDENTE",38.3592,-0.424146,0],["2719","PALANGRE-LAS REDES",38.359,-0.427589,0],["2720","VENECIA",38.3586,-0.429684,0],["2721","IES CAP DE L'HORTA",38.3592,-0.431149,0],["2722","ALMADRABA",38.362,-0.432459,0],["2723","IGLESIA DE SANTIAGO",38.3624,-0.436783,0],["2724","CAMINO DEL FARO",38.3621,-0.416834,0],["2725","NASA",38.3628,-0.434719,0],["2726","ADOLFO SUÁREZ",38.3624,-0.433773,0],["2727","ADOLFO SUÁREZ",38.3623,-0.433331,0],["2728","De Oviedo, 10",38.377224,-0.417231,1],["2729","IES PLAYA DE SAN JUAN",38.3769,-0.416273,0],["2731","AV. BENIDORM (TRAM)",38.3656,-0.412032,0],["2733","MILÁN",38.3775,-0.412018,0],["2734","COSTA BLANCA (TRAM)",38.3803,-0.412,0],["2735","Deportista Javier Cabanas - Consum",38.384018,-0.411889,1],["2736","Juan de la Cierva (Parque)",38.385703,-0.411614,1],["2737","Juan de la Cierva, 39",38.388098,-0.411067,1],["2738","Juan de la Cierva - Isaac Peral",38.389986,-0.410759,1],["2739","Juan de la Cierva - Severo Ochoa",38.392313,-0.410295,1],["2740","Juan de la Cierva - Barcelona",38.396603,-0.4095,1],["2741","Barcelona - Les Ancores",38.397025,-0.411716,1],["2742","Fabraquer - Centro Comercial",38.398585,-0.412935,1],["2743","Fabraquer - Liceo Francés",38.400863,-0.412039,1],["2744","Fabraquer - Gingoler",38.404809,-0.409538,1],["2745","Mongomit - Fabraquer",38.408411,-0.407881,1],["2746","Furs - Instituto",38.425703,-0.392716,1],["2747","Juan de la Cierva, 46",38.388113,-0.411226,1],["2748","Juan de la Cierva, 70",38.385712,-0.411708,1],["2749","Deportista Javier Cabanas - Consum",38.38403,-0.411994,1],["2750","LA DORADA 8A",38.3595,-0.412626,0],["2751","ARMAJAL",38.364,-0.411834,0],["2752","De Oviedo, 4",38.376705,-0.414914,1],["2753","PLAZA LA CORUÑA",38.3764,-0.414781,0],["2755","C.P. EL FARO",38.36,-0.41399,0],["2757","C. Blanca - Mtro. Jose Garberi (Pau 5)",38.3803,-0.412293,1],["2758","Milán",38.377428,-0.412333,1],["2759","Plaza De La Coruña",38.375734,-0.412345,1],["2760","Condomina, 44",38.363582,-0.428566,1],["2762","Deportista Javier Cabanas III",38.382004,-0.41204,1],["2763","Deportista Javier Cabanas IV",38.382291,-0.412178,1],["2764","Benidorm - San Sebastián",38.365831,-0.416001,1],["2800","Avenida del Hospital I",38.390407,-0.441461,1],["2801","Alicante, 51",38.394208,-0.439704,1],["2802","Alicante, 1 - Jardí Asunción Rubio – Beni-ali",38.396855,-0.437387,1],["2803","Mutxamel, 6 - El Salt",38.406298,-0.439447,1],["2804","Mutxamel, 32 - Rajoletes",38.407642,-0.440362,1],["2805","Alicante, 3",38.410717,-0.442368,1],["2810","Calle San Vicente, 46",38.419641,-0.450242,1],["2811","La Soledad, 21",38.418162,-0.447029,1],["2814","Alicante, 8",38.410756,-0.442634,1],["2815","Mutxamel, 1 - El Salt",38.405805,-0.439225,1],["2816","Mutxamel, 9 - Rajoletes",38.407285,-0.440291,1],["2817","Alicante - Ben-Ali",38.39682,-0.437574,1],["2818","Alicante, 30",38.394201,-0.439794,1],["2819","Avenida del Hospital II",38.390197,-0.441448,1],["2821","Mayor - Plaza De España",38.401415,-0.436211,1],["2841","Hospital Sant Joan I",38.389362,-0.435301,1],["2842","Hospital Sant Joan IV",38.389738,-0.435104,1],["2843","HOSPITAL SANT JOAN",38.3896,-0.43518,0],["2844","Rambla - Pza Maisonnave",38.401796,-0.435748,1],["2845","Vázquez de Mella - Tram Station",38.352295,-0.476284,1],["2846","Rambla de la Libertad - S. Juan Bautista",38.402982,-0.436191,1],["2847","Rambla de la Libertad, 27",38.405406,-0.437012,1],["2850","Carlos Soler, 70",38.416629,-0.445607,1],["2855","José Luis Jiménez Vargas",38.417924,-0.446406,1],["2856","Luceros-Soto",38.345176,-0.489854,1],["2857","Plaza Nueva",38.41361,-0.445091,1],["2858","Plaza San Roque",38.416174,-0.446164,1],["2861","Mare de Déu Montserrat, 3",38.422752,-0.448124,1],["2862","Ctra. N-340 - Cementerio Mutxamel",38.431009,-0.451947,1],["2864","Alicante, 37 - Els Oms",38.40968,-0.441649,1],["2865","Alicante, 32 - Els Oms",38.408923,-0.441358,1],["2866","Jaume II - Institut L'Allusser",38.420932,-0.446667,1],["2867","Alfonso XII, 49",38.421096,-0.44817,1],["2870","Cervantes, 26",38.404247,-0.438103,1],["2895","Alcoy, 147",38.359185,-0.490824,1],["2896","Alcoy, 23",38.353309,-0.486412,1],["2898","Alcoy, 86",38.35945,-0.490851,1],["2899","Novelda, 160",38.370985,-0.497345,1],["2900","ESTACIÓN-AVENIDA",38.3448,-0.494231,0],["2902","MERCADO-SAN VICENTE",38.3492,-0.484766,0],["2903","Panteón de Quijano",38.351421,-0.48473,1],["2904","ALCOY-AUDITORIO",38.3554,-0.487845,0],["2905","ALCOY-PARQUE DUVAL",38.3576,-0.489532,0],["2906","CONDE LUMIARES",38.3603,-0.491544,0],["2907","NOVELDA-GRAN VÍA",38.3635,-0.493884,0],["2908","Novelda-Gasolinera",38.364186,-0.494414,1],["2909","NOVELDA-IGLESIA",38.3659,-0.495633,0],["2910","NOVELDA-JARALES",38.3685,-0.496594,0],["2911","NOVELDA-PENÀGUILA",38.3721,-0.497752,0],["2912","NOVELDA-BERNÁCER",38.3742,-0.498481,0],["2913","Novelda-Bolulla",38.378254,-0.499857,1],["2914","Alicante - Santa Isabel I",38.381606,-0.503788,1],["2915","Alicante 133",38.384443,-0.507288,1],["2916","Alicante 87 (Universidad)",38.387196,-0.510658,1],["2918","Alicante, 23",38.39411,-0.519314,1],["2919","Ancha de Castelar, 8",38.395511,-0.520922,1],["2920","Ancha de Castelar, 68",38.397555,-0.522589,1],["2921","Ancha de Castelar, 130",38.399841,-0.524417,1],["2922","Ancha de Castelar, 178",38.401746,-0.525966,1],["2923","Ancha de Castelar (esq. c/ Jávea)",38.403273,-0.5271,1],["2926","Ancha de Castelar, 153",38.401541,-0.525966,1],["2927","Ancha de Castelar, 103",38.399539,-0.524344,1],["2928","Ancha de Castelar, 53",38.396972,-0.522281,1],["2929","Ancha de Castelar, 7",38.395332,-0.520964,1],["2930","Alicante, 48",38.393704,-0.519012,1],["2932","Alicante (Universidad)",38.386044,-0.509992,1],["2933","Alicante - Centro Comercial II",38.384171,-0.507196,1],["2934","Alicante - Santa Isabel II",38.381095,-0.503489,1],["2935","Novelda-Bolulla",38.378117,-0.500102,1],["2936","NOVELDA-BERNÁCER",38.3734,-0.498405,0],["2937","NOVELDA-PENÀGUILA",38.3721,-0.49789,0],["2938","NOVELDA-JARALES",38.369,-0.496934,0],["2939","NOVELDA-IGLESIA",38.3658,-0.49584,0],["2940","NOVELDA-GASOLINERA",38.363,-0.49366,0],["2941","NOVELDA-GRAN VÍA",38.3625,-0.49338,0],["2942","CONDE LUMIARES",38.3608,-0.492089,0],["2943","ALCOY-PARQUE DUVAL",38.357,-0.489292,0],["2944","ALCOY-AUDITORIO",38.3547,-0.487572,0],["2945","Plaza de España",38.352197,-0.485578,1],["2946","MERCADO-CALDERÓN",38.349,-0.485962,0],["2947","LUCEROS-EL SABIO",38.3465,-0.489458,0],["2948","Ancha de Castelar (FP Canastell)",38.403213,-0.527286,1],["2949","Ancha de Castelar, 208",38.405298,-0.528227,1],["2952","CAMPO DE GOLF (TRAM)",38.38,-0.424338,0],["2953","TORRE PLÁCIDA",38.381,-0.425697,0],["2954","PARQUE H. Y J. FRANCÉS",38.3832,-0.428493,0],["2957","PARQUE H. Y J. FRANCÉS",38.383,-0.428602,0],["2958","TORRE PLÁCIDA",38.3811,-0.426071,0],["2959","CAMPO DE GOLF (TRAM)",38.3789,-0.423118,0],["2964","ESTACIÓN-ÓSCAR ESPLÁ",38.3422,-0.494436,0],["2965","Portugal",38.342177,-0.490836,1],["2970","Ciudad Jardín, 3",38.392728,-0.516794,1],["2971","Ciudad Jardin, 2",38.392535,-0.516868,1],["2972","Villafranqueza (C.P.J.R. García Antón)",38.393343,-0.513908,1],["2976","LA CADENA",38.3882,-0.438343,0],["2977","Paseo Campoamor - Colegio",38.353246,-0.486208,1],["2978","Cottolengo - Magatzem",38.388483,-0.506908,1],["2979","CLOT",38.3748,-0.495943,0],["2980","VIRGEN DEL REMEDIO-PÉREZ MIRETE",38.3743,-0.492001,0],["2982","ALONSO-AAIÚN",38.3617,-0.483793,0],["2983","ALONSO-AAIÚN",38.3617,-0.48391,0],["2984","CASTELLÓ-DÁMASO ALONSO",38.3695,-0.486123,0],["2985","JIJONA-SEGARRA",38.3582,-0.484432,0],["2986","JIJONA-SEGARRA",38.3583,-0.484198,0],["2987","Sant Ramón, 15",38.42382,-0.407718,1],["2988","Sant Ramón Fte. 15",38.423736,-0.407508,1],["2989","N332 Carrefour",38.407656,-0.425072,1],["2990","Sant Ramón - Dr. Fleming",38.429374,-0.4005,1],["2991","Germanías - Centro de Salud I",38.431753,-0.396774,1],["2992","Germanías, 23",38.430426,-0.394741,1],["2993","Germanías, 9",38.429324,-0.39301,1],["2994","San Bartolomé, 103",38.429096,-0.389904,1],["2996","Germanías, 24",38.430468,-0.394628,1],["2997","Germanías - Centro de Salud V",38.431912,-0.396761,1],["2998","Sant Ramón, 161",38.429447,-0.400695,1],["2999","RAMBLA-SAN FERNANDO",38.3441,-0.483043,0],["3001","JIJONA-ADORATRICES",38.3566,-0.485209,0],["3003","HOSPITAL-ALONSO",38.3634,-0.484147,0],["3004","ALONSO-ALCOLEJA",38.3667,-0.4852,0],["3005","MAESTRE ALONSO (TRAM)",38.3683,-0.485651,0],["3006","C.P. VIRGEN DEL REMEDIO",38.3708,-0.486285,0],["3008","CASTELLÓ-ESMERALDA",38.3747,-0.487167,0],["3009","INTERCITY",38.3801,-0.488561,0],["3010","VILLA MARÍA",38.3818,-0.488948,0],["3011","LAS PARRAS",38.3855,-0.490663,0],["3012","LOS POSTIGOS",38.3879,-0.490076,0],["3013","VILLAFRANQUEZA-IGLESIA",38.3867,-0.491045,0],["3030","LAS PARRAS",38.385,-0.490747,0],["3031","VILLA MARÍA",38.3818,-0.489085,0],["3032","INTERCITY",38.3797,-0.488689,0],["3033","CASTELLÓ-ESMERALDA",38.3755,-0.48722,0],["3034","GASTÓN CASTELLÓ (TRAM)",38.3732,-0.487058,0],["3035","C.P. VIRGEN DEL REMEDIO",38.3709,-0.486442,0],["3036","MAESTRE ALONSO (TRAM)",38.368,-0.485967,0],["3038","HOSPITAL-ALONSO",38.3639,-0.48444,0],["3039","ALONSO-DEVESA",38.3598,-0.483792,0],["3040","JIJONA-ADORATRICES",38.3564,-0.485397,0],["3045","C.P. VIRGEN DEL REMEDIO",38.3713,-0.486439,0],["3046","ALONSO-GRAN VÍA",38.3655,-0.48515,0],["3047","PANTEÓN DE QUIJANO",38.3516,-0.484694,0],["3048","POLIDEPORTIVO VILLAFRANQUEZA",38.3892,-0.4901,0],["3100","MERCADO-EL SABIO",38.3474,-0.487,0],["3101","LUCEROS",38.3463,-0.490516,0],["3102","Ó. ESPLÁ-FOGLIETTI",38.3412,-0.494332,0],["3103","SOLER-POLICÍA",38.3399,-0.495006,0],["3104","SOLER-JUZGADOS",38.3395,-0.501185,0],["3105","IES CAVANILLES",38.3392,-0.50687,0],["3108","SAN GABRIEL-CERCANÍAS",38.329,-0.509304,0],["3109","PARQUE EL PALMERAL",38.3197,-0.513911,0],["3110","EUIPO-ELCHE",38.3129,-0.516739,0],["3111","EUIPO",38.314,-0.519411,0],["3112","AGUA AMARGA",38.3076,-0.518156,0],["3113","URBANOVA-PARKING",38.2874,-0.521953,0],["3115","URBANOVA-CASASEMPERE",38.2799,-0.522011,0],["3116","URBANOVA-LATORRE",38.2817,-0.522648,0],["3117","URBANOVA-ROCH",38.2844,-0.522453,0],["3118","URBANOVA-PARKING",38.2877,-0.521657,0],["3119","AGUA AMARGA",38.308,-0.517739,0],["3120","EUIPO-ELCHE",38.3125,-0.516388,0],["3121","SAN GABRIEL-CERCANÍAS",38.3288,-0.508967,0],["3122","MÉXICO-CAJA AHORROS",38.3384,-0.50795,0],["3123","IES CAVANILLES",38.339,-0.506901,0],["3124","SOLER-JUZGADOS",38.3394,-0.501144,0],["3126","Ó. ESPLÁ-SEMPERE",38.3405,-0.493647,0],["3127","ALEMANIA",38.3426,-0.489835,0],["3128","LUCEROS",38.3459,-0.490177,0],["3129","MERCADO-EL SABIO",38.3472,-0.487076,0],["3130","EUIPO",38.3138,-0.519612,0],["3131","PARQUE DEL MAR",38.333,-0.505882,0],["3132","Ó. ESPLÁ-SEMPERE",38.34,-0.493526,0],["3134","CASTELLÓ-JASPE",38.3733,-0.486929,0],["3135","MERCADO DE BABEL",38.3422,-0.506506,0],["3136","MERCADO DE BABEL",38.342,-0.506464,0],["3137","URBANOVA-BERTOMEU",38.2836,-0.522254,0],["3138","URBANOVA-LATORRE",38.2816,-0.522756,0],["3139","CIUDAD DE LA LUZ",38.3112,-0.523442,0],["3141","MORENO-ELCHE",38.3066,-0.518737,0],["3144","CIUDAD DE LA LUZ",38.3111,-0.523202,0],["3145","TORMOS",38.305,-0.521352,0],["3146","ELCHE-ORBA",38.3037,-0.521718,0],["3147","LA VIÑA-ORIÓN",38.3436,-0.507944,0],["3154","DESALADORA",38.2996,-0.520986,0],["3156","DESALADORA",38.299,-0.520609,0],["3166","GRAN VIA SUR",38.3366,-0.504455,0],["3167","ROSA CHACEL",38.3362,-0.507522,0],["3168","C. SALUD BABEL",38.3411,-0.507939,0],["3169","HISPANIA",38.345,-0.506489,0],["3170","PRINCESA MERCEDES",38.3457,-0.504932,0],["3171","RECAREDO DE LOS RÍOS",38.3499,-0.505005,0],["3172","A. CEBALLOS",38.3494,-0.506406,0],["3173","PRINCESA MERCEDES",38.3457,-0.504143,0],["3174","ROSA CHACEL",38.3361,-0.506988,0],["3222","EL REBOLLEDO-AUTOVÍA",38.3413,-0.603244,0],["3223","EL REBOLLEDO-GASOLINERA",38.3425,-0.607839,0],["3224","EL REBOLLEDO-GRANADINOS",38.3438,-0.612039,0],["3225","EL REBOLLEDO-CORREOS",38.3447,-0.614458,0],["3226","EL REBOLLEDO-RESTAURANTE",38.3458,-0.61781,0],["3227","EL REBOLLEDO-CORREOS",38.3446,-0.614485,0],["3228","EL REBOLLEDO-GRANADINOS",38.3438,-0.612394,0],["3229","EL REBOLLEDO-GASOLINERA",38.342,-0.606791,0],["3230","EL REBOLLEDO-AUTOVÍA",38.3412,-0.60318,0],["3400","MERCADO-SAN VICENTE",38.3488,-0.48479,0],["3500","SEMPERE-PASTOR",38.329,-0.515823,0],["3502","IES BAHÍA DE BABEL",38.3342,-0.509592,0],["3504","ANTIGUO ASILO",38.3427,-0.5031,0],["3506","LA VIÑA-ORIÓN",38.3436,-0.507588,0],["3507","ISLA DE CORFÚ",38.353,-0.502793,0],["3508","COLEGIO ALTOZANO",38.3565,-0.500075,0],["3514","TEULADA-CONFRIDES",38.3638,-0.499344,0],["3515","TEULADA-LINARES",38.3623,-0.498239,0],["3516","MERCADILLO-GRAN VÍA",38.3594,-0.49802,0],["3517","COLEGIO ALTOZANO",38.3564,-0.500799,0],["3518","ISLA DE CORFÚ",38.3529,-0.503493,0],["3521","ANTIGUO ASILO",38.3429,-0.503196,0],["3523","AGUILERA-LOS DOSCIENTOS",38.343,-0.50157,0],["3524","AGUILERA-LOS DOSCIENTOS",38.3429,-0.501449,0],["3525","SEMPERE-PASTOR",38.3291,-0.51598,0],["3526","MERCADILLO-GRAN VÍA",38.3593,-0.497861,0],["3528","POLIDEPORTIVO SAMARANCH",38.3329,-0.511149,0],["3529","ORIHUELA-LAFORA",38.3451,-0.514504,0],["3530","ORIHUELA-LAFORA",38.3451,-0.514803,0],["3550","BULEVAR DEL PLA (TRAM)",38.3588,-0.472337,0],["3551","C.A. MONTEMAR",38.3572,-0.47642,0],["3552","PLAZA MANILA",38.3581,-0.477316,0],["3553","EL PINOSO",38.3595,-0.482578,0],["3554","GASCUÑANA",38.375,-0.488175,0],["3555","C.P. LUCENTUM",38.3749,-0.493319,0],["3556","PL. ARGEL-BERNÁCER",38.3748,-0.491146,0],["3557","C. SALUD CIUDAD JARDÍN",38.3756,-0.495264,0],["3561","ÁVILA",38.3741,-0.488299,0],["3562","PL. ARGEL-VALLE-INCLÁN",38.374,-0.49153,0],["3563","VALLE-INCLÁN-IGLESIA",38.374,-0.489917,0],["3564","C.P. MANJÓN-CERVANTES",38.3571,-0.481987,0],["3566","C.A. MONTEMAR",38.3571,-0.476332,0],["3567","BULEVAR DEL PLA (TRAM)",38.3591,-0.47155,0],["3581","C.P. LUCENTUM",38.3745,-0.493436,0],["3582","C.P. LA PAZ",38.3725,-0.492942,0],["3585","PADRE ESPLÁ-VIDAL",38.3563,-0.478262,0],["3600","LA CALITA",38.3559,-0.427183,0],["3602","PLAYA HUERTAS",38.3628,-0.412097,0],["3608","PARQUE DEL CABO",38.3566,-0.421905,0],["3621","THE OCEAN RACE MUSEO",38.3409,-0.478681,0],["3651","ELCHE-ANTELLA",38.3023,-0.527367,0],["3652","ELCHE-BENIJÓFAR",38.3016,-0.532492,0],["3665","MORENO-CINE",38.3062,-0.522626,0],["3676","Ó. ESPLÁ-SEMPERE",38.3393,-0.493768,0],["3700","BELANDO 6",38.3472,-0.488827,0],["3701","BELANDO 30",38.3485,-0.489903,0],["3702","M. BARBIERI",38.3496,-0.490668,0],["3703","CIUDAD DEPORTIVA",38.3563,-0.494039,0],["3704","CENTRO DE TECNIFICACIÓN",38.3547,-0.4946,0],["3705","CAMINO DE RONDA",38.3553,-0.492943,0],["3706","CONSERVATORIO",38.353,-0.491306,0],["3707","M. GAZTAMBIDE",38.3492,-0.489503,0],["3708","P. IGLESIAS",38.3476,-0.488378,0],["3709","CONSERVATORIO",38.3527,-0.491074,0],["3710","MARQUÉS DE MOLINS",38.3497,-0.490571,0],["3900","SAN GABRIEL-PLAZA BOTELLA",38.3285,-0.510842,0],["3901","VERGEL",38.3302,-0.509846,0],["3902","ESCOLANO-PEGO",38.3301,-0.511703,0],["3903","ESCOLANO-LOS CINCUENTA",38.3296,-0.512931,0],["3904","DÍAZ DE MENDOZA",38.3281,-0.514996,0],["3905","LA CIGÜEÑA",38.3261,-0.515795,0],["3906","SEMPERE-BLUME",38.3272,-0.517439,0],["3907","SEMPERE-LA ERA",38.3303,-0.514074,0],["3908","C.P. EL PALMERAL",38.3314,-0.512653,0],["3909","ECUADOR",38.3323,-0.509763,0],["3910","PERÚ",38.3333,-0.508081,0],["3911","CFPA BABEL",38.3392,-0.503989,0],["3912","C.P. BENALÚA",38.3396,-0.498141,0],["3915","TEATRO",38.3461,-0.485251,0],["3916","JIJONA-AUDITORIO",38.3547,-0.485321,0],["3917","ALONSO-DEVESA",38.3601,-0.48368,0],["3918","PLAZA ORÁN",38.3713,-0.484984,0],["3919","C. SOCIAL VIRGEN DEL CARMEN",38.3703,-0.483679,0],["3920","PLAZA DE TOROS",38.3529,-0.485291,0],["3921","CARRATALÁ-TOSSALET",38.3704,-0.478046,0],["3923","PINTOR AMORÓS",38.3706,-0.471505,0],["3924","PINTOR CAMACHO",38.3725,-0.474586,0],["3925","C.P. SAN AGUSTÍN",38.3719,-0.474252,0],["3926","CIUDAD ELEGIDA",38.3722,-0.473132,0],["3927","C.P. SAN AGUSTÍN",38.372,-0.474293,0],["3928","PINTOR CAMACHO",38.3724,-0.474462,0],["3929","PINTOR AMORÓS",38.3705,-0.471666,0],["3930","CARRATALÁ-ELS POBLETS",38.37,-0.473906,0],["3931","CARRATALÁ-TOSSALET",38.3705,-0.478067,0],["3932","C.P. EL TOSSALET",38.3705,-0.480651,0],["3933","SIERRA DE PANDOLS",38.3708,-0.481281,0],["3934","STA. CRUZ-BANYERES",38.3717,-0.48235,0],["3937","MERCADO-EL SABIO",38.3476,-0.486664,0],["3938","LUCEROS",38.3457,-0.490837,0],["3939","MUNTANYETA-SOTO",38.344,-0.489271,0],["3940","PLAZA SÉNECA",38.3419,-0.49003,0],["3941","CASANOVA-CHURRUCA",38.3407,-0.49276,0],["3942","C.P. BENALÚA",38.3398,-0.496921,0],["3943","SOLER-ALBEROLA",38.3397,-0.498779,0],["3944","CFPA BABEL",38.3394,-0.504531,0],["3945","MÉXICO-CAJA AHORROS",38.3384,-0.508191,0],["3949","C.P. EL PALMERAL",38.3313,-0.51293,0],["3950","SEMPERE-LA ERA",38.3302,-0.514398,0],["3951","SEMPERE-BLUME",38.3274,-0.51742,0],["3952","LA CIGÜEÑA",38.326,-0.515763,0],["3953","URB. EL PALMERAL",38.3256,-0.513618,0],["3954","VICTORIA KENT",38.3267,-0.514186,0],["3955","DÍAZ DE MENDOZA",38.3282,-0.514787,0],["3956","PEDREGUER",38.3273,-0.512677,0],["3957","C. SOCIAL VIRGEN DEL CARMEN",38.3704,-0.483678,0],["3960","EJÉRCITOS ESPAÑOLES",38.3695,-0.482862,0],["3961","MÉXICO-ROTONDA",38.335,-0.507415,0],["3975","CARRATALÁ-ELS POBLETS",38.37,-0.475475,0],["3976","LOS MONTESINOS",38.3685,-0.472731,0],["4000","LA FLORIDA-ASTURIAS",38.3439,-0.512235,0],["4001","ANA NAVARRO",38.3434,-0.514174,0],["4002","BETIS FLORIDA",38.341,-0.513811,0],["4003","FLOR",38.3395,-0.513075,0],["4004","IES FIGUERAS-CARBONELL",38.3388,-0.511977,0],["4005","C.P. FLORIDA-CARBONELL",38.3389,-0.509662,0],["4009","PUERTA DEL MAR",38.3452,-0.478817,0],["4010","CELIA VALLS",38.3528,-0.475695,0],["4012","PLAZA ESTELLA",38.3552,-0.475541,0],["4013","ING. CANALES",38.3565,-0.477179,0],["4014","RÍO SERPÍS",38.3585,-0.474604,0],["4015","ALBIÑANA",38.3595,-0.475953,0],["4016","CISNEROS-SAN MATEO",38.3601,-0.477362,0],["4017","CISNEROS-CÁNOVAS",38.3606,-0.478501,0],["4018","SAGRADA FAMILIA",38.3611,-0.478001,0],["4019","E. MONSONÍS",38.3605,-0.476457,0],["4020","LUIS TORREGROSA",38.3598,-0.475519,0],["4021","PÉREZ CÁSCALES",38.3583,-0.475993,0],["4022","G. MENGUAL",38.3568,-0.475006,0],["4023","HOSPITAL PROVINCIAL",38.3545,-0.476345,0],["4024","MARQ-GÓMEZ ULLA",38.353,-0.47698,0],["4025","CANÓNIGO PENALVA",38.3522,-0.474249,0],["4027","RAVAL ROIG",38.3498,-0.473257,0],["4028","C.P. FLORIDA-CARBONELL",38.3391,-0.509724,0],["4029","IES FIGUERAS-CARBONELL",38.339,-0.512073,0],["4030","FLOR",38.3394,-0.512914,0],["4031","BETIS FLORIDA",38.3416,-0.513997,0],["4032","RÉGULO",38.3426,-0.512771,0],["4033","LA VIÑA-COMAS SOLÁ",38.3434,-0.509701,0],["4036","J. TURINA",38.3539,-0.474626,0],["4045","RAMBLA-SAN JOSÉ",38.3452,-0.483578,0],["4046","LUCEROS-SOTO",38.3455,-0.490134,0],["4065","CANÓNIGO PENALVA",38.3525,-0.474377,0],["4082","R. ALTAMIRA",38.3444,-0.48278,0],["4100","CIUDAD DE ASÍS",38.347,-0.508513,0],["4101","CEFEO-ANTARES",38.3473,-0.510874,0],["4102","CEFEO-NIÑOLES",38.3474,-0.511992,0],["4103","ORIHUELA-ALBERGUE",38.3448,-0.511772,0],["4104","ORIHUELA-LA LIRA",38.3445,-0.508989,0],["4105","ORIHUELA-GRAN VÍA",38.3439,-0.506539,0],["4106","MERCADO DE BENALÚA",38.343,-0.49831,0],["4107","ESTACIÓN-AGUILERA",38.3431,-0.496361,0],["4108","ESTACIÓN-MAISONNAVE",38.3432,-0.49345,0],["4109","MAISONNAVE-PORTUGAL",38.3433,-0.49148,0],["4111","PLAZA DE TOROS",38.3518,-0.484789,0],["4112","PARQUE REQUENA",38.3743,-0.485108,0],["4113","COLONIA REQUENA - ESMERALDA",38.375,-0.485771,0],["4114","PLAZA DE ESPAÑA",38.352,-0.485403,0],["4115","CALDERÓN-LA LONJA",38.3498,-0.485751,0],["4116","MERCADO-EL SABIO",38.3474,-0.487197,0],["4117","MAISONNAVE-CALVO SOTELO",38.3436,-0.489686,0],["4118","ESTACIÓN-MAISONNAVE",38.3434,-0.493193,0],["4119","ESTACIÓN-AGUILERA",38.3432,-0.49639,0],["4120","MERCADO DE BENALÚA",38.3431,-0.498912,0],["4121","ORIHUELA-GRAN VÍA",38.3441,-0.506679,0],["4122","ORIHUELA-LA LIRA",38.3446,-0.508973,0],["4123","ORIHUELA-ALBERGUE",38.3449,-0.511858,0],["4124","ORIHUELA-NIÑOLES",38.3451,-0.513523,0],["4125","DE LA SERNA",38.3465,-0.51622,0],["4128","XIMÉNEZ-LANGUCHA",38.3484,-0.51285,0],["4129","XIMÉNEZ-HÉRCULES",38.3482,-0.511275,0],["4130","XIMÉNEZ-CRUZ DEL SUR",38.3481,-0.509655,0],["4133","ÁGUILA",38.3482,-0.514813,0],["4142","VILLA DE CHIVA",38.3733,-0.488006,0],["4145","GASTÓN CASTELLÓ (TRAM)",38.3736,-0.486552,0],["4197","LA LUNA-TANATORIO",38.3451,-0.525021,0],["4198","LA LUNA-TANATORIO",38.3453,-0.524396,0],["4200","CEMENTERIO",38.3536,-0.530293,0],["4201","MINA",38.3514,-0.528913,0],["4202","CHAPA",38.3493,-0.527601,0],["4203","TURIA",38.3471,-0.524241,0],["4205","OCAÑA-JÚCAR",38.3448,-0.52146,0],["4206","PERICOCO",38.3452,-0.516689,0],["4208","IES FIGUERAS-CHÁVARRI",38.3404,-0.511784,0],["4209","C. SALUD BABEL",38.3411,-0.509368,0],["4213","AGUILERA-JUZGADOS",38.3428,-0.502022,0],["4214","ESTACIÓN-AVENIDA",38.3444,-0.494313,0],["4215","PLAZA AMÉRICA",38.3595,-0.485346,0],["4216","HOSPITAL-PINTOR BAEZA",38.3625,-0.4872,0],["4217","GRAN VÍA-NOVELDA",38.3627,-0.492114,0],["4218","GRAN VÍA-TEULADA",38.3613,-0.495275,0],["4220","PARQUE SAN AGUSTÍN",38.3622,-0.500189,0],["4223","RUÍZ DE ALARCÓN",38.367,-0.505973,0],["4224","FONDO DE PIQUERES",38.3694,-0.505755,0],["4225","C.P. EUSEBIO SEMPERE",38.3713,-0.503755,0],["4226","DIVINA PASTORA",38.3726,-0.502816,0],["4228","V. DEL PUIG-IGLESIA",38.3684,-0.499149,0],["4229","C. SOCIAL TÓMBOLA",38.3668,-0.498658,0],["4232","TÓMBOLA-V. DEL PUIG",38.3708,-0.49995,0],["4233","NÚÑEZ DE BALBOA",38.3724,-0.500948,0],["4234","DIVINA PASTORA",38.3727,-0.50216,0],["4235","CÁDIZ-I. SEVILLA",38.3727,-0.503708,0],["4236","C.P. EUSEBIO SEMPERE",38.3711,-0.503818,0],["4237","FONDO DE PIQUERES",38.3697,-0.504943,0],["4239","RECASENS-PETANCA",38.368,-0.506949,0],["4240","CINCO SOLES",38.3665,-0.506265,0],["4241","LA PÉRGOLA",38.3651,-0.505673,0],["4242","LA NUCÍA-LEGAZPI",38.3613,-0.501671,0],["4248","HOSPITAL-PINTOR BAEZA",38.3626,-0.487517,0],["4249","PLAZA AMÉRICA",38.3597,-0.485868,0],["4250","AMÉRICA-SEGARRA",38.3584,-0.485317,0],["4255","BOTÁNICO",38.3442,-0.505832,0],["4256","C. SALUD BABEL",38.341,-0.508238,0],["4259","PERICOCO",38.3453,-0.516822,0],["4260","OCAÑA-JÚCAR",38.345,-0.522393,0],["4264","LUCEROS-SOTO",38.3449,-0.49012,0],["4265","GRAN VÍA-TEULADA",38.3609,-0.495552,0],["4268","C. SALUD BABEL",38.3418,-0.508728,0],["4269","IES FIGUERAS-AZORÍN",38.341,-0.512082,0],["4273","DIPUTACIÓN",38.3455,-0.492034,0],["4277","M. DE REAL",38.3485,-0.526244,0],["4280","GRAN VÍA-NOVELDA",38.3621,-0.493451,0],["4281","LA NUCÍA-LEGAZPI",38.3612,-0.502018,0],["4282","VÍA PARQUE-CONFRIDES",38.3631,-0.50295,0],["4283","VÍA PARQUE-TUBERÍA",38.3642,-0.500761,0],["4284","GRAN VÍA-NOVELDA",38.3619,-0.493193,0],["4285","A. GUIXOT",38.3634,-0.48917,0],["4287","VÍA PARQUE-NOVELDA",38.367,-0.497264,0],["4294","LA NUCÍA-TEULADA",38.3629,-0.498472,0],["4298","NUEVO CEMENTERIO",38.3532,-0.528542,0],["4299","SAMARITANA",38.3491,-0.525147,0],["4300","PUERTA DEL MAR",38.3443,-0.479477,0],["4301","ESTACIÓN-CORREOS",38.346,-0.494293,0],["4302","SALAMANCA-PÉREZ GALDÓS",38.3475,-0.493932,0],["4303","CONDES DE SOTO AMENO",38.3493,-0.495369,0],["4304","C.P. SOROLLA",38.3505,-0.497204,0],["4305","LA COLMENA",38.3481,-0.499448,0],["4306","C. SALUD SAN BLAS",38.3494,-0.500868,0],["4308","RAYUELA",38.3518,-0.500604,0],["4309","SAN ESTEBAN",38.3533,-0.500586,0],["4310","C.P. SAN FERNANDO",38.3546,-0.499168,0],["4311","RICO-HONDÓN",38.3556,-0.497292,0],["4312","HOGUERA SAN BLAS",38.3569,-0.496915,0],["4313","HOGUERA SAN BLAS",38.3567,-0.497244,0],["4314","C.P. SAN FERNANDO",38.3547,-0.499199,0],["4315","SAN ESTEBAN",38.3533,-0.500689,0],["4316","RAYUELA",38.3516,-0.500702,0],["4317","URB. SANTO DOMINGO",38.3505,-0.501735,0],["4318","C. SALUD SAN BLAS",38.3492,-0.500943,0],["4319","LA COLMENA",38.3485,-0.498851,0],["4320","C.P. SOROLLA",38.3502,-0.497192,0],["4321","SAN JUAN BAUTISTA",38.3492,-0.496402,0],["4322","GISBERT-STA. LEONOR",38.348,-0.495447,0],["4323","BELLUGA",38.3471,-0.494609,0],["4325","ESTACIÓN-CORREOS",38.3452,-0.49463,0],["4329","FERNÁNDEZ-FOGUERES",38.3571,-0.502984,0],["4330","FERNÁNDEZ-MOROS Y CRISTIANOS",38.3585,-0.505787,0],["4331","CIUDAD DE MATANZAS",38.3591,-0.505663,0],["4332","PLAZA JUAN PABLO II",38.3545,-0.510787,0],["4333","CIUDAD DE MATANZAS",38.359,-0.505836,0],["4334","FERNÁNDEZ-MOROS Y CRISTIANOS",38.3583,-0.505882,0],["4337","MARISTAS",38.3555,-0.503073,0],["4339","FERNÁNDEZ-FOGUERES",38.357,-0.503078,0],["4340","MERCADILLO-MIRRA",38.3582,-0.497476,0],["4346","SAN AGUSTÍN",38.3622,-0.500567,0],["4348","IES 8 DE MARZO",38.3608,-0.502959,0],["4354","MERCADILLO-MIRRA",38.3581,-0.497902,0],["4355","IES 8 DE MARZO",38.3608,-0.502766,0],["4358","RICO-IGLESIA",38.3514,-0.496979,0],["4359","PUERTA DEL MAR",38.3448,-0.479931,0],["4360","CARMELITAS",38.3616,-0.5026,0],["4363","GISBERT-ALCALÁ",38.3478,-0.49812,0],["4400","MERCADO-SAN VICENTE",38.349,-0.484762,0],["4401","MISERICORDIA",38.3522,-0.483495,0],["4402","CIGARRERAS",38.3537,-0.481395,0],["4403","PÍO XII",38.3554,-0.479904,0],["4404","C.P. 9 DE OCTUBRE",38.3593,-0.479839,0],["4405","POLIDEPORTIVO CAROLINAS",38.362,-0.479986,0],["4406","GARBINET (TRAM)",38.3632,-0.479519,0],["4407","CANO-GRAN VÍA",38.3655,-0.47983,0],["4408","CANO-VÍA PARQUE",38.3675,-0.480471,0],["4409","CANO-IES GRAN VÍA",38.37,-0.481023,0],["4410","C.P. EL TOSSALET",38.3709,-0.480181,0],["4411","EDIFICIO GARBINET",38.3716,-0.478438,0],["4412","C. SALUD JUAN XXIII",38.3737,-0.478571,0],["4413","MELILLA-BENIGEMBLA",38.3732,-0.480055,0],["4414","MELILLA-BENIFATO",38.3736,-0.482592,0],["4415","JUAN XXIII-BAS MINGOT",38.3747,-0.483401,0],["4416","BAS MINGOT-PLAZA",38.3746,-0.481287,0],["4417","C. SOCIAL JUAN XXIII",38.3761,-0.481602,0],["4418","LAS LOMAS",38.3772,-0.48336,0],["4419","TURQUESA",38.3766,-0.485121,0],["4420","COLONIA REQUENA-RUBÍ",38.3753,-0.485546,0],["4421","TURQUESA",38.3764,-0.485001,0],["4422","LAS LOMAS",38.3769,-0.483166,0],["4423","C. SOCIAL JUAN XXIII",38.376,-0.481662,0],["4424","BAS MINGOT-GRANADOS",38.3746,-0.480064,0],["4425","C. SALUD JUAN XXIII",38.374,-0.478835,0],["4426","EDIFICIO GARBINET",38.3714,-0.478673,0],["4427","SIERRA DE CAVALLS",38.3703,-0.482662,0],["4428","C. DEPORTIVO V. DEL CARMEN",38.3684,-0.483482,0],["4429","ESPARTERO",38.3659,-0.483216,0],["4430","C.P. ARNICHES",38.3648,-0.480233,0],["4431","GARBINET (TRAM)",38.3628,-0.480002,0],["4432","SAN MATEO-LÉRIDA",38.3604,-0.476893,0],["4433","SAN MATEO-FOGUERER",38.359,-0.477824,0],["4434","MERCADO DE CAROLINAS",38.3578,-0.478644,0],["4435","PÍO XII",38.3558,-0.480007,0],["4436","PALMERETES",38.3553,-0.482414,0],["4437","MISERICORDIA",38.352,-0.483786,0],["4438","CALDERÓN-PL. ESPAÑA",38.3508,-0.485487,0],["4445","MUNTANYETA-SOTO",38.3447,-0.489442,0],["4446","CAPUCHINOS",38.3417,-0.491902,0],["4450","ESTACIÓN DE AUTOBUSES",38.3371,-0.49182,0],["4499","LÓPEZ TORREGROSA",38.3473,-0.48514,0],["4501","MAISONNAVE-CALVO SOTELO",38.3436,-0.489526,0],["4502","PLA DE L'ESPARTAL",38.3446,-0.527337,0],["4503","MERCALICANTE",38.344,-0.537484,0],["4504","CARRETERA DE BACAROT",38.3435,-0.543528,0],["4505","PLA VALLONGA-ITV",38.3482,-0.552054,0],["4506","PLA VALLONGA-ALISIOS",38.3501,-0.552643,0],["4507","PLA VALLONGA-TRUENO",38.351,-0.554878,0],["4508","CENTRO PENITENCIARIO",38.3489,-0.561346,0],["4509","ATALAYAS-PESETA",38.3422,-0.56435,0],["4510","ATALAYAS-EURO P9",38.3399,-0.572365,0],["4511","ATALAYAS-EURO P1",38.338,-0.572431,0],["4512","ATALAYAS-LIBRA",38.3378,-0.564783,0],["4513","LO XEPERUT",38.3385,-0.598624,0],["4517","ATALAYAS-PESETA",38.3422,-0.564167,0],["4520","PLA VALLONGA-BONANZA",38.3479,-0.552557,0],["4521","CENTRO PENITENCIARIO",38.3489,-0.561209,0],["4522","CARRETERA DE BACAROT",38.3434,-0.543532,0],["4523","MERCALICANTE",38.3437,-0.538315,0],["4524","PLA DE L'ESPARTAL",38.3444,-0.528432,0],["4526","ESTACIÓN-AGUILERA",38.3433,-0.495461,0],["4600","RAMBLA-SAN JOSÉ",38.3454,-0.483741,0],["4602","PLAZA MEDITERRÁNEO",38.3688,-0.492498,0],["4603","PARQUE LO MORANT",38.3679,-0.491637,0],["4604","C.P. LO MORANT",38.371,-0.492802,0],["4606","LUGO",38.3719,-0.489552,0],["4607","PABLO NERUDA",38.3716,-0.49183,0],["4609","C.P. VIRGEN DEL REMEDIO",38.3712,-0.486888,0],["4621","C.P. LA PAZ",38.373,-0.4928,0],["4630","POLICÍA LOCAL BENISAUDET",38.3652,-0.490185,0],["4652","CIUDAD JARDÍN (TRAM)",38.376,-0.497402,0],["4655","CÁDIZ-NOVELDA",38.3729,-0.498629,0],["4700","LA OLIVERA",38.3579,-0.474417,0],["4703","ALBUFERETA-EL GRECO",38.365,-0.458939,0],["4704","ALBUFERETA-SERRA GROSSA",38.365,-0.453742,0],["4705","LA ISLETA (TRAM)",38.3633,-0.44823,0],["4711","V. RAMOS-PASTOR",38.3666,-0.427125,0],["4716","LA MARJAL",38.3764,-0.419829,0],["4717","CONDOMINA (TRAM)",38.3747,-0.426002,0],["4718","PARQUE DE BOMBEROS",38.3719,-0.433699,0],["4727","V. RAMOS-PASTOR",38.367,-0.427843,0],["4728","SERGIO CARDELL (TRAM)",38.3654,-0.432487,0],["4729","MIRIAM BLASCO (TRAM)",38.3685,-0.434873,0],["4730","TORRE SARRIÓ",38.3698,-0.435892,0],["4731","OLIMPO",38.3687,-0.436468,0],["4734","C.P. LA ALBUFERETA",38.365,-0.436462,0],["4735","ALBUFERETA-EL GRECO",38.3651,-0.454127,0],["4736","ALBUFERETA-EL GRECO",38.3651,-0.458626,0],["4738","LA OLIVERA",38.3579,-0.474749,0],["4743","JUAN MATOS",38.3642,-0.433925,0],["4749","RÓMULO",38.367,-0.438164,0],["4751","V. RAMOS-ANSALDO",38.3654,-0.430063,0],["4752","V. RAMOS-RIGUAL",38.3678,-0.422354,0],["4755","IGLESIA DE SANTIAGO",38.3629,-0.437041,0],["4758","V. RAMOS-RIGUAL",38.3683,-0.422656,0],["4759","NACIONES-HOLANDA (TRAM)",38.3696,-0.419738,0],["4760","ESTACIÓN-Ó. ESPLÁ",38.3427,-0.494453,0],["4761","IES EL PLA",38.3622,-0.468259,0],["4762","NACIONES-HOLANDA (TRAM)",38.3686,-0.420381,0],["4800","IES JAIME II",38.3623,-0.470512,0],["4801","CRISTÓBAL PARDO",38.363,-0.472157,0],["4802","V. REYES",38.3648,-0.472106,0],["4803","C.C. GRAN VÍA",38.3666,-0.471081,0],["4804","COCHERAS",38.3658,-0.477861,0],["4805","COCHERAS",38.3654,-0.477819,0],["4806","V. REYES",38.3649,-0.47232,0],["4808","CRISTÓBAL PARDO",38.3628,-0.472187,0],["4809","IES JAIME II",38.3622,-0.470538,0],["4810","BARRIO OBRERO",38.3603,-0.46954,0],["4811","BARRIO OBRERO",38.3606,-0.469494,0],["4812","BELLEA DEL FOC",38.3676,-0.471356,0],["4814","BELLEA DEL FOC",38.3676,-0.471459,0],["4815","SIDI-IFNI",38.3652,-0.482918,0],["4816","SIDI-IFNI",38.3651,-0.482786,0],["4901","COLONIA REQUENA-RUBÍ",38.3755,-0.485367,0],["4902","C.C. GRAN VÍA",38.3656,-0.471322,0],["4903","XAVIER SOLER",38.3624,-0.466695,0],["4904","XAVIER SOLER",38.3628,-0.466362,0],["4905","BAS MINGOT-GRANADOS",38.3747,-0.479545,0],["4906","C.P. LO MORANT",38.3704,-0.49282,0],["4908","UNICEF",38.3664,-0.491105,0],["4909","UNICEF",38.3662,-0.491205,0],["4910","GRAN VÍA-BENISAUDET",38.3642,-0.489716,0],["4912","HOSPITAL SANT JOAN",38.3899,-0.435056,0],["5000","CERES",38.3599,-0.492141,0],["5001","MERCADILLO-TEULADA",38.3583,-0.496305,0],["5002","A. IBARRA",38.3594,-0.491244,0],["5010","PLAZA CASTALLA",38.3696,-0.471216,0],["5012","GRAN VÍA-BENISAUDET",38.3644,-0.48883,0],["5013","GRAN VÍA-BENISAUDET",38.3643,-0.487941,0],["5014","HOSPITAL-GRAN VÍA",38.3648,-0.485702,0],["5015","MERCADILLO-GRAN VÍA",38.3599,-0.497302,0],["5101","LAS FRANCISCANAS",38.3484,-0.503249,0],["5102","GUTIÉRREZ MELLADO",38.3481,-0.505616,0],["5103","PUENTE ROJO",38.3491,-0.507516,0],["5104","M. ALBEROLA",38.3506,-0.506835,0],["5105","FELICÍSIMO RUÍZ",38.3519,-0.508585,0],["5109","LUIS RIVERA",38.3527,-0.513125,0],["5110","JORNET NAVARRO",38.351,-0.51006,0],["5111","RICARDO FERRÉ",38.3494,-0.5089,0],["5112","PUENTE ROJO",38.3486,-0.506996,0],["5114","LAS FRANCISCANAS",38.3484,-0.503077,0],["5118","CRUZ ROJA",38.3536,-0.508095,0],["5119","GUTIÉRREZ MELLADO",38.348,-0.50569,0],["5124","PASO A NIVEL",38.3473,-0.504432,0],["5125","PASO A NIVEL",38.3474,-0.503775,0],["5201","ESTADIO RICO PÉREZ",38.3581,-0.494503,0],["5300","CASTILLO SANTA BARBARA",38.35,-0.47752,0],["6098","PÉREZ GALDÓS-TUCUMÁN",38.3472,-0.493152,0],["6099","REPRESENTANTES",38.3516,-0.487291,0],["6100","ESTACIÓN-SALAMANCA",38.3437,-0.494305,0],["6101","PÉREZ GALDÓS-MARVÁ",38.3479,-0.491503,0],["6102","PLAZA TORDERA",38.3496,-0.488757,0],["6118","PUERTA DE ALICANTE",38.3422,-0.516437,0],["6121","RÍO MUNI",38.3445,-0.517262,0],["6122","PUERTA DE ALICANTE",38.3429,-0.516881,0],["6123","DE LA VEGA",38.3433,-0.515575,0],["6126","RÍO MUNI",38.3445,-0.517055,0],["6127","HERNÁNDEZ MATA-LLIBER",38.3434,-0.516602,0],["6142","CINCO SOLES",38.3664,-0.506383,0],["6143","J. VERDAGUER",38.3645,-0.505751,0],["6144","P. HORADADA",38.3636,-0.504307,0],["6153","C.C. VISTAHERMOSA-SUR",38.3694,-0.467015,0],["6154","C.C. VISTAHERMOSA-NORTE",38.3708,-0.467548,0],["6156","IES RADIO EXTERIOR",38.3652,-0.419541,0],["6159","VISTAHERMOSA-EUCALIPTO",38.3703,-0.464325,0],["6160","PAU 5-CONSTITUCIÓN",38.3865,-0.418164,0],["6161","GARBERÍ-R. SOLER",38.3836,-0.414833,0],["6162","LA MARJAL",38.3762,-0.421587,0],["6163","PAÍSES ESCANDINAVOS (TRAM)",38.3721,-0.419902,0],["6164","LA MARJAL",38.3759,-0.420054,0],["6165","PLA VALLONGA-MISTRAL",38.3479,-0.555589,0],["6166","PÍO XII",38.3558,-0.480235,0],["6200","REPRESENTANTES",38.3523,-0.486179,0],["6201","PLAZA TORDERA",38.3496,-0.488951,0],["6202","PÉREZ GALDÓS-MARVÁ",38.348,-0.491776,0],["6203","PÉREZ GALDÓS-TUCUMÁN",38.3473,-0.493333,0],["6210","JIJONA - SANIDAD",38.3529,-0.485359,0],["6212","PUERTO VIEJO",38.3435,-0.47953,0],["6213","PUERTA DEL MAR - POSTIGUET",38.3446,-0.479261,0],["6214","MUSOLA I",38.3568,-0.4093,0],["6215","MUSOLA II",38.3544,-0.409224,0],["6216","CAMINO DEL FARO-MERO",38.3568,-0.412251,0]];
+const EMBED=true;
+
+/* ---------- unzip + streaming CSV ---------- */
+async function unzip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf),out=new Map(),td=new TextDecoder();
+  let e=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65600);i--) if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0) throw new Error('это не zip-архив');
+  const cnt=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);
+  for(let n=0;n<cnt;n++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const meth=dv.getUint16(p+10,true),csz=dv.getUint32(p+20,true),usz=dv.getUint32(p+24,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=td.decode(u8.subarray(p+46,p+46+nl));p+=46+nl+xl+cl;
+    const base=name.split('/').pop().toLowerCase();
+    if(!WANT.has(base)||out.has(base)) continue;
+    if(meth!==0&&meth!==8) throw new Error('незнакомое сжатие в '+name);
+    if(meth===8&&typeof DecompressionStream!=='function') throw new Error('браузер не умеет распаковывать zip: распакуй архив и выбери .txt файлы');
+    const ds=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),raw=u8.subarray(ds,ds+csz);
+    out.set(base,{size:usz,stream:()=>{const s=new Blob([raw]).stream();return meth===8?s.pipeThrough(new DecompressionStream('deflate-raw')):s}});
+  }
+  return out;
+}
+const fileEntry=f=>({size:f.size,stream:()=>f.stream()});
+function splitQ(L){const o=[];let c='',q=false;for(let i=0;i<L.length;i++){const ch=L[i];if(q){if(ch==='"'){if(L[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===','){o.push(c);c=''}else c+=ch}o.push(c);return o}
+async function eachRow(entry,cb){
+  const rd=entry.stream().pipeThrough(new TextDecoderStream()).getReader();
+  let buf='',ix=null,n=0;
+  const handle=L=>{if(L.endsWith('\r'))L=L.slice(0,-1);if(!L.trim())return;const c=L.indexOf('"')<0?L.split(','):splitQ(L);
+    if(!ix){ix={};c.forEach((k,i)=>ix[k.trim().replace(/^\uFEFF/,'')]=i);return}cb(c,ix)};
+  for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;let s=0,i;while((i=buf.indexOf('\n',s))>=0){handle(buf.slice(s,i));s=i+1}buf=buf.slice(s);if((n+=value.length)>3e6){n=0;await tick()}}
+  if(buf)handle(buf);
+  return ix||{};
+}
+async function table(entry){const rows=[];const ix=entry?await eachRow(entry,c=>rows.push(c)):{};return{ix,rows,g:(r,k)=>{const i=ix[k];return i==null?'':(r[i]??'').trim()}}}
+const hm=s=>{if(!s)return -1;const p=s.trim().split(':');return p.length<2?-1:(+p[0])*60+(+p[1])};
+function segD2(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=t<0?0:t>1?1:t;const x=ax+t*dx-px,y=ay+t*dy-py;return x*x+y*y}
+function simplify(p,tol){
+  const n=p.length/2;if(n<3)return p;const k=new Uint8Array(n);k[0]=k[n-1]=1;const st=[[0,n-1]],t2=tol*tol;
+  while(st.length){const[a,b]=st.pop();let md=-1,mi=-1;for(let i=a+1;i<b;i++){const d=segD2(p[i*2],p[i*2+1],p[a*2],p[a*2+1],p[b*2],p[b*2+1]);if(d>md){md=d;mi=i}}if(md>t2){k[mi]=1;st.push([a,mi],[mi,b])}}
+  const o=[];for(let i=0;i<n;i++)if(k[i])o.push(p[i*2],p[i*2+1]);return o;
+}
+const lum=h=>{const v=parseInt(h.slice(1),16);return(0.299*(v>>16)+0.587*((v>>8)&255)+0.114*(v&255))/255};
+const PAL=['#e6261f','#0a5cff','#00a05a','#ff8a00','#8e44ad','#00838f','#c2185b','#5d4037'];
+const bearing=(dx,dy)=>Math.round((Math.atan2(dx,-dy)*180/Math.PI+360)%360);
+const simName=(a,b)=>{a=norm(a).replace(/[^a-z0-9]/g,'');b=norm(b).replace(/[^a-z0-9]/g,'');return a&&b&&(a===b||a.includes(b)||b.includes(a)||a.slice(0,10)===b.slice(0,10))};
+
+/* Alicante metro area: the regional intercity feed is cut to this box */
+const BBOX=[38.29,-0.62,38.47,-0.35];
+const inBox=(lat,lon)=>lat>=BBOX[0]&&lat<=BBOX[2]&&lon>=BBOX[1]&&lon<=BBOX[3];
+const SLOTS={city:'Городские автобусы',inter:'Пригородные TAM'};
+async function classify(F){
+  const A=await table(F.get('agency.txt'));const ag=A.rows.map(r=>A.g(r,'agency_name')).join(' ');
+  if(/generalitat|conselleria|gva/i.test(ag))return'inter';
+  const R=await table(F.get('routes.txt'));return R.rows.length>80?'inter':'city';
+}
+
+async function build(feeds,prog,base){
+  for(const fd of feeds)for(const f of['stops.txt','routes.txt','trips.txt','stop_times.txt'])if(!fd.F.has(f))throw new Error('в архиве нет '+f+' — это точно GTFS?');
+  const many=feeds.length>1,lab=(k,t)=>many?`${SLOTS[feeds[k].slot]||'Фид '+(k+1)}: ${t}`:t;
+  const raw=[],sid=new Map(),byCode=new Map(),MR=KX*Math.cos(38.37*Math.PI/180),grid=new Map();
+  const cellOf=(lat,lon)=>Math.floor(lat*KY/40)+','+Math.floor(lon*MR/40);
+  const put=o=>{const i=raw.length;raw.push(o);const ck=cellOf(o.lat,o.lon);(grid.get(ck)||grid.set(ck,[]).get(ck)).push(i);if(o.code)byCode.set(o.code,i);return i};
+  for(const b of base||[])put({code:String(b[0]),name:String(b[1]),lat:+b[2],lon:+b[3],src:b[4]|0,fd:-1});
+  const nearStop=(lat,lon,name,k)=>{const a=Math.floor(lat*KY/40),b=Math.floor(lon*MR/40);let best=-1,bs=1e9;
+    for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)for(const s of grid.get(i+','+j)||[]){if(raw[s].fd===k)continue;const d=Math.hypot((raw[s].lat-lat)*KY,(raw[s].lon-lon)*MR);if(d>32)continue;const sc=d-(simName(raw[s].name,name)?14:0);if(sc<bs){bs=sc;best=s}}
+    return best};
+  for(let k=0;k<feeds.length;k++){
+    prog(lab(k,'остановки…'));
+    const T=await table(feeds[k].F.get('stops.txt')),inter=feeds[k].slot==='inter';
+    for(const r of T.rows){
+      const lt=T.g(r,'location_type');if(lt&&lt!=='0')continue;
+      const lat=+T.g(r,'stop_lat'),lon=+T.g(r,'stop_lon');if(!lat||!lon||!isFinite(lat)||!isFinite(lon))continue;
+      if(feeds[k].clip&&!inBox(lat,lon))continue;
+      const id=k+':'+T.g(r,'stop_id'),name=T.g(r,'stop_name')||T.g(r,'stop_id');
+      if(inter){const j=nearStop(lat,lon,name,k);sid.set(id,j>=0?j:put({code:'',name,lat,lon,src:2,fd:k}));continue}
+      const code=T.g(r,'stop_code')||T.g(r,'stop_id'),j=byCode.get(code);
+      if(j!=null){const o=raw[j];if(o.src!==0){o.src=0;o.name=name;o.lat=lat;o.lon=lon;const ck=cellOf(lat,lon);(grid.get(ck)||grid.set(ck,[]).get(ck)).push(j)}sid.set(id,j)}
+      else sid.set(id,put({code,name,lat,lon,src:0,fd:k}));
+    }
+  }
+  if(!raw.length) throw new Error('в данных нет остановок в районе Аликанте');
+  let la=0,lo=0;for(const s of raw){la+=s.lat;lo+=s.lon}la/=raw.length;lo/=raw.length;const cs=Math.cos(la*Math.PI/180);
+  const px=v=>Math.round((v-lo)*cs*KX),py=v=>Math.round(-(v-la)*KY);
+  const X=raw.map(s=>px(s.lon)),Y=raw.map(s=>py(s.lat));
+
+  const rid=new Map(),routes0=[],svc0=[],sv=new Map(),trip=new Map(),fmeta=[];
+  const gs=(id,k)=>{if(!sv.has(id)){sv.set(id,svc0.length);svc0.push({d:'0000000',a:'00000000',b:'99999999',add:[],rem:[],src:k})}return sv.get(id)};
+  for(let k=0;k<feeds.length;k++){
+    const F=feeds[k].F,P=k+':';
+    prog(lab(k,'линии и рейсы…'));
+    {const A=await table(F.get('agency.txt'));fmeta[k]={slot:feeds[k].slot||'city',name:A.rows.map(r=>A.g(r,'agency_name')).filter(Boolean).slice(0,2).join(', '),a:'',b:''}}
+    {const T=await table(F.get('routes.txt'));for(const r of T.rows){let c=T.g(r,'route_color'),tc=T.g(r,'route_text_color');c=/^[0-9a-f]{6}$/i.test(c)?'#'+c.toLowerCase():PAL[routes0.length%PAL.length];tc=/^[0-9a-f]{6}$/i.test(tc)?'#'+tc.toLowerCase():'';if(!tc||tc===c)tc=lum(c)>.6?'#111111':'#ffffff';rid.set(P+T.g(r,'route_id'),routes0.length);{const n=T.g(r,'route_short_name')||T.g(r,'route_long_name')||T.g(r,'route_id'),l=T.g(r,'route_long_name');routes0.push({n,l,c,tc,src:k,x:/^(ESP|19[12])$/i.test(n)||/^ESPECIAL/i.test(l)?1:0})}}}
+    {const T=await table(F.get('calendar.txt'));for(const r of T.rows){const s=svc0[gs(P+T.g(r,'service_id'),k)];s.d=['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].map(x=>T.g(r,x)==='1'?'1':'0').join('');s.a=T.g(r,'start_date')||s.a;s.b=T.g(r,'end_date')||s.b}}
+    {const T=await table(F.get('calendar_dates.txt'));for(const r of T.rows){const s=svc0[gs(P+T.g(r,'service_id'),k)];(T.g(r,'exception_type')==='1'?s.add:s.rem).push(T.g(r,'date'))}}
+    {const T=await table(F.get('feed_info.txt'));const r=T.rows[0];if(r){fmeta[k].a=T.g(r,'feed_start_date');fmeta[k].b=T.g(r,'feed_end_date')}}
+    {const T=await table(F.get('trips.txt'));for(const r of T.rows){const ri=rid.get(P+T.g(r,'route_id'));if(ri==null)continue;const dd=T.g(r,'direction_id'),sh=T.g(r,'shape_id');
+      trip.set(P+T.g(r,'trip_id'),{r:ri,s:gs(P+T.g(r,'service_id'),k),d:dd===''?-1:(+dd?1:0),h:T.g(r,'trip_headsign'),sh:sh?P+sh:'',a:[],mq:-1e9})}}
+    prog(lab(k,'расписание…'));
+    {let iT,iS,iQ,iD,iA;await eachRow(F.get('stop_times.txt'),(c,ix)=>{
+      if(iT===undefined){iT=ix.trip_id;iS=ix.stop_id;iQ=ix.stop_sequence;iD=ix.departure_time;iA=ix.arrival_time}
+      const t=trip.get(P+(c[iT]||'').trim());if(!t)return;const q=+c[iQ];if(q>t.mq)t.mq=q;
+      const si=sid.get(P+(c[iS]||'').trim());if(si==null)return;const dt=hm(c[iD]);t.a.push(q,si,dt>=0?dt:hm(c[iA]))})}
+  }
+
+  prog('Направления и маршруты…');await tick();
+  for(const[id,t]of trip){const a=t.a,k=a.length/3;if(k<2){trip.delete(id);continue}
+    const ix=[...Array(k).keys()].sort((x,y)=>a[x*3]-a[y*3]);t.stops=ix.map(i=>a[i*3+1]);t.t=ix.map(i=>a[i*3+2]);t.tr=a[ix[k-1]*3]<t.mq;t.a=null;
+    for(let j=0;j<k;j++)if(t.t[j]<0){let p=j-1;while(p>=0&&t.t[p]<0)p--;let q=j+1;while(q<k&&t.t[q]<0)q++;if(p>=0&&q<k)t.t[j]=Math.round(t.t[p]+(t.t[q]-t.t[p])*(j-p)/(q-p))}
+  }
+  const d2=(i,j)=>(X[i]-X[j])**2+(Y[i]-Y[j])**2;
+  {const byR=new Map();for(const t of trip.values())if(t.d<0){(byR.get(t.r)||byR.set(t.r,[]).get(t.r)).push(t)}
+   for(const ts of byR.values()){const cnt=new Map();for(const t of ts){const k=t.stops[0]+'|'+t.stops.at(-1);cnt.set(k,(cnt.get(k)||0)+1)}
+     const[f0,l0]=[...cnt].sort((a,b)=>b[1]-a[1])[0][0].split('|').map(Number);
+     for(const t of ts){const f=t.stops[0],l=t.stops.at(-1);t.d=d2(f,f0)+d2(l,l0)<=d2(f,l0)+d2(l,f0)?0:1}}}
+  // keep only routes and services that still have trips here
+  const rMap=new Map(),routes=[],sMap=new Map(),svc=[];
+  for(const t of trip.values()){
+    if(!rMap.has(t.r)){rMap.set(t.r,routes.length);const R=routes0[t.r];routes.push({n:R.n,l:R.l,c:R.c,tc:R.tc,src:R.src,x:R.x})}t.r=rMap.get(t.r);
+    if(!sMap.has(t.s)){sMap.set(t.s,svc.length);const S=svc0[t.s];svc.push({d:S.d,a:S.a,b:S.b,add:S.add,rem:S.rem,src:S.src})}t.s=sMap.get(t.s);
+  }
+  for(let k=0;k<feeds.length;k++)if(!fmeta[k].a||!fmeta[k].b){let a='99999999',b='00000000';for(const s of svc){if(s.src!==k)continue;if(s.d!=='0000000'){if(s.a<a)a=s.a;if(s.b>b)b=s.b}for(const x of s.add){if(x<a)a=x;if(x>b)b=x}}fmeta[k].a=fmeta[k].a||a;fmeta[k].b=fmeta[k].b||b}
+  for(let k=0;k<feeds.length;k++)fmeta[k].routes=routes.filter(r=>r.src===k).length;
+
+  const heads=[],hi=new Map();const H=s=>{if(!hi.has(s)){hi.set(s,heads.length);heads.push(s)}return hi.get(s)};
+  const G=new Map(),term=new Set(),pat=new Map(),shUse=new Map();
+  for(const t of trip.values()){
+    const st=t.stops,n=st.length,h=H(t.h||raw[st[n-1]].name),last=t.tr?n:n-1;
+    for(let j=0;j<last;j++){const tm=t.t[j];if(tm<0)continue;const k=st[j]+'|'+t.r+'|'+t.d+'|'+h+'|'+t.s;let a=G.get(k);if(!a)G.set(k,a=[]);a.push(tm)}
+    if(!t.tr)term.add(st[n-1]+'|'+t.r+'|'+t.d+'|'+h);
+    const pk=t.r+'|'+t.d,pp=pat.get(pk);if(!pp||pp.length<n)pat.set(pk,st);
+    if(t.sh){const u=shUse.get(t.sh);if(u)u.n++;else shUse.set(t.sh,{r:t.r,d:t.d,n:1})}
+  }
+  {const mx=new Map();for(const u of shUse.values()){const k=u.r+'|'+u.d;if(!(mx.get(k)>=u.n))mx.set(k,u.n)}for(const[id,u]of shUse)if(u.n<mx.get(u.r+'|'+u.d)*.3)shUse.delete(id)}
+  const depRaw=raw.map(()=>[]),has=new Set();
+  for(const[k,a]of G){const[si,r,d,h,s]=k.split('|').map(Number);has.add(si+'|'+r+'|'+d+'|'+h);a.sort((x,y)=>x-y);const o=[r,d,h,s];let pv=0;for(const x of a){o.push(x-pv);pv=x}depRaw[si].push(o)}
+  for(const k of term)if(!has.has(k)){const[si,r,d,h]=k.split('|').map(Number);depRaw[si].push([r,d,h,-1])}
+
+  const shapes=[];
+  for(let k=0;k<feeds.length;k++){
+    const F=feeds[k].F,P=k+':';if(!F.has('shapes.txt'))continue;
+    let any=false;for(const id of shUse.keys())if(id.startsWith(P)){any=true;break}if(!any)continue;
+    prog(lab(k,'линии на карте…'));
+    const SH=new Map();let iI,iA,iO,iQ;
+    await eachRow(F.get('shapes.txt'),(c,ix)=>{if(iI===undefined){iI=ix.shape_id;iA=ix.shape_pt_lat;iO=ix.shape_pt_lon;iQ=ix.shape_pt_sequence}
+      const id=P+(c[iI]||'').trim();if(!shUse.has(id))return;let a=SH.get(id);if(!a)SH.set(id,a=[]);a.push(+c[iQ],+c[iA],+c[iO])});
+    for(const[id,a]of SH){const n=a.length/3,ix=[...Array(n).keys()].sort((x,y)=>a[x*3]-a[y*3]),u=shUse.get(id);let run=[];
+      const flush=()=>{if(run.length>=4)shapes.push({r:u.r,d:u.d,p:simplify(run,2.5)});run=[]};
+      for(const i of ix){const lat=a[i*3+1],lon=a[i*3+2];if(feeds[k].clip&&!inBox(lat,lon)){flush();continue}run.push(px(lon),py(lat))}
+      flush()}
+  }
+  const haveRD=new Set(shapes.map(s=>s.r+'|'+s.d));
+  for(const[pk,seq]of pat)if(!haveRD.has(pk)){const[r,d]=pk.split('|').map(Number);shapes.push({r,d,p:seq.flatMap(i=>[X[i],Y[i]]),nf:1})}
+
+  prog('Ищу остановки через дорогу…');await tick();
+  const keep=[],nix=new Int32Array(raw.length).fill(-1);
+  raw.forEach((s,i)=>{if(depRaw[i].length){nix[i]=keep.length;keep.push(i)}});
+  const N=keep.length,KX_=keep.map(i=>X[i]),KY_=keep.map(i=>Y[i]),dep=keep.map(i=>depRaw[i]);
+  const shBy=new Map();for(const s of shapes){const k=s.r+'|'+s.d;(shBy.get(k)||shBy.set(k,[]).get(k)).push(s.p)}
+  const patN=new Map();for(const[k,seq]of pat)patN.set(k,seq.map(i=>nix[i]));
+  const brg=new Array(N).fill(-1);
+  for(let i=0;i<N;i++){
+    const gr=dep[i].find(g=>g[3]>=0)||dep[i][0];const k=gr[0]+'|'+gr[1];let best=3600,b=-1;
+    for(const p of(shBy.get(k)||[]))for(let j=0;j+3<p.length;j+=2){const dd=segD2(KX_[i],KY_[i],p[j],p[j+1],p[j+2],p[j+3]);if(dd<best&&(p[j]!==p[j+2]||p[j+1]!==p[j+3])){best=dd;b=bearing(p[j+2]-p[j],p[j+3]-p[j+1])}}
+    if(b<0){const seq=patN.get(k)||[];const q=seq.indexOf(i);if(q>=0&&seq.length>1){const a=seq[Math.max(0,q-1)],c=seq[Math.min(seq.length-1,q+1)];if(a!==c)b=bearing(KX_[c]-KX_[a],KY_[c]-KY_[a])}}
+    brg[i]=b;
+  }
+  const cell=250,grid2=new Map();for(let i=0;i<N;i++){const k=Math.floor(KX_[i]/cell)+','+Math.floor(KY_[i]/cell);(grid2.get(k)||grid2.set(k,[]).get(k)).push(i)}
+  const rd=dep.map(gs=>new Set(gs.map(g=>g[0]+'|'+g[1])));
+  const opp=new Array(N).fill(-1);
+  for(let i=0;i<N;i++){
+    const cx=Math.floor(KX_[i]/cell),cy=Math.floor(KY_[i]/cell);let bs=Infinity,bj=-1;
+    for(let gx=cx-1;gx<=cx+1;gx++)for(let gy=cy-1;gy<=cy+1;gy++)for(const j of grid2.get(gx+','+gy)||[]){
+      if(j===i)continue;const dist=Math.hypot(KX_[i]-KX_[j],KY_[i]-KY_[j]);if(dist>cell)continue;
+      let sh=0;for(const k of rd[i]){const[r,d]=k.split('|');if(rd[j].has(r+'|'+(1-d)))sh++}
+      let ad=-1;if(brg[i]>=0&&brg[j]>=0){ad=Math.abs(brg[i]-brg[j])%360;if(ad>180)ad=360-ad}
+      const same=simName(raw[keep[i]].name,raw[keep[j]].name);
+      if(!(sh>0||(dist<90&&ad>120)||(dist<60&&same)))continue;
+      if(ad>=0&&ad<60&&dist>25)continue;
+      const sc=dist-55*Math.min(sh,3)-(same?70:0)-(ad>135?35:0);
+      if(sc<bs){bs=sc;bj=j}
+    }
+    opp[i]=bj;
+  }
+  const enc=p=>{const o=[p[0],p[1]];for(let i=2;i<p.length;i++)o.push(p[i]-p[i-2]);return o};
+  const fa=fmeta.map(f=>f.a).sort()[0],fb=fmeta.map(f=>f.b).sort()[0];
+  return {v:3,built:Date.now(),feed:{a:fa,b:fb},feeds:fmeta,slots:feeds.map(f=>f.slot||'city'),o:[+la.toFixed(6),+lo.toFixed(6)],routes,heads,svc:svc.map(({src,...s})=>s),
+    stops:keep.map((i,n)=>[raw[i].code,raw[i].name,KX_[n],KY_[n],brg[n],opp[n],raw[i].src]),
+    shapes:shapes.map(s=>({r:s.r,d:s.d,p:enc(s.p)})),dep};
+}
+
+/* ---------- state ---------- */
+const merc=(lon,lat)=>{const s=Math.sin(lat*Math.PI/180);return[(lon+180)/360,.5-Math.log((1+s)/(1-s))/(4*Math.PI)]};
+const ALC=merc(-0.4810,38.3452);
+let M=null,stops=[],routes=[],heads=[],DEP=[],rSh=[],rBox=[],bounds=null,liveI=-1;
+let selI=-1,oppI=-1,hl=-1,me=null,nearMode=false;
+const cam={x:ALC[0],y:ALC[1],z:13};
+try{const v=JSON.parse(localStorage.getItem('abus.view')||'null');if(v&&isFinite(v.x)&&isFinite(v.z))Object.assign(cam,v)}catch{}
+let favs=new Set();try{favs=new Set(JSON.parse(localStorage.getItem('abus.favs')||'[]'))}catch{}
+const pnum=c=>{const m=String(c).match(/\d+/g);return m?m[m.length-1]:String(c)};
+const okHex=c=>/^#[0-9a-f]{6}$/i.test(c);
+function ymd(d){return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')}
+const fmtD=s=>s&&s.length===8?s.slice(6)+'.'+s.slice(4,6)+'.'+s.slice(0,4):'?';
+
+const dM=(a,b)=>Math.hypot((a.lat-b.lat)*KY,(a.lon-b.lon)*KX*Math.cos(a.lat*Math.PI/180));
+const baseModel=()=>({v:3,built:0,feed:{a:'',b:''},feeds:[],slots:[],o:[38.3452,-0.481],routes:[],heads:[],svc:[],stops:[],shapes:[],dep:[]});
+function pairUp(){
+  const cs=Math.cos(38.35*Math.PI/180);
+  for(let i=0;i<stops.length;i++){const a=stops[i];if(a.opp>=0)continue;let best=-1,bs=1e9;
+    for(let j=0;j<stops.length;j++){if(j===i)continue;const b=stops[j],dy=(a.lat-b.lat)*KY;if(dy>90||dy<-90)continue;const dx=(a.lon-b.lon)*KX*cs;if(dx>90||dx<-90)continue;
+      const d=Math.hypot(dx,dy),same=simName(a.name,b.name);if(!(same&&d<90)&&d>=40)continue;const sc=d-(same?60:0);if(sc<bs){bs=sc;best=j}}
+    a.opp=best}
+}
+function use(m,fitIt){
+  const keep=selI>=0&&stops[selI]?stops[selI].key:null;
+  M=m;heads=m.heads||[];
+  routes=m.routes.map(r=>{const c=okHex(r.c)?r.c:'#888888',tc=okHex(r.tc)?r.tc:'#ffffff';return{...r,c,tc,dc:lum(c)>.82?'#8a9099':c,main:!r.x&&!/N$/i.test(r.n)}});
+  const[la,lo]=m.o,cs=Math.cos(la*Math.PI/180),toLL=(x,y)=>[lo+x/(cs*KX),la-y/KY];
+  stops=m.stops.map(([code,name,x,y,b,opp,src],i)=>{const[lon,lat]=toLL(x,y),[X,Y]=merc(lon,lat);code=String(code||'');return{code,key:code||'@'+x+','+y,name:String(name),lat,lon,x:X,y:Y,b,opp,src:src|0,p:pnum(code),nn:norm(name),rs:new Set(m.dep[i].map(g=>g[0]))}});
+  DEP=m.dep.slice();
+  const have=new Set(stops.map(s=>s.code));
+  for(const b of BASE){const code=String(b[0]);if(have.has(code))continue;const[X,Y]=merc(b[3],b[2]);stops.push({code,key:code,name:String(b[1]),lat:b[2],lon:b[3],x:X,y:Y,b:-1,opp:-1,src:b[4]|0,p:code,nn:norm(b[1]),rs:new Set()});DEP.push([])}
+  pairUp();
+  rSh=[];rBox=[];
+  for(const sh of m.shapes){const p=sh.p;if(p.length<4)continue;const pts=[];let x=p[0],y=p[1];
+    for(let i=0;i<p.length;i+=2){if(i){x+=p[i];y+=p[i+1]}const[lon,lat]=toLL(x,y);pts.push(...merc(lon,lat))}
+    (rSh[sh.r]||(rSh[sh.r]=[])).push({d:sh.d,p:pts});const b=rBox[sh.r]||(rBox[sh.r]=[9,9,-9,-9]);
+    for(let i=0;i<pts.length;i+=2){if(pts[i]<b[0])b[0]=pts[i];if(pts[i+1]<b[1])b[1]=pts[i+1];if(pts[i]>b[2])b[2]=pts[i];if(pts[i+1]>b[3])b[3]=pts[i+1]}}
+  let a=9,b=9,c=-9,d=-9;for(const s of stops){if(s.x<a)a=s.x;if(s.y<b)b=s.y;if(s.x>c)c=s.x;if(s.y>d)d=s.y}bounds=stops.length?[a,b,c,d]:null;
+  selI=oppI=-1;hl=-1;$('hlb').hidden=true;
+  if(keep){const i=stops.findIndex(s=>s.key===keep);if(i>=0){selI=i;oppI=stops[i].opp}}
+  feedInfo();linesBar();
+  if(fitIt)fit(bounds);
+  renderSheet();renderLive();req();
+}
+function linesBar(){
+  const ix=routes.map((r,i)=>i).sort((a,b)=>(routes[b].main-routes[a].main)||natural(routes[a].n,routes[b].n));
+  $('lines').innerHTML=ix.map(i=>{const R=routes[i];return`<button class="lc${hl===i?' on':''}" data-r="${i}" style="background:${R.c};color:${R.tc}" aria-label="Линия ${esc(R.n)}">${esc(R.n)}</button>`}).join('');
+  $('lines').hidden=!routes.length||!$('sheet').hidden;
+}
+function renderLive(){
+  const box=$('liveBox'),ids=[selI,oppI].filter(i=>i>=0&&stops[i].p&&stops[i].src!==2);
+  if(selI<0||!ids.length){box.hidden=true;box.innerHTML='';liveI=-1;return}
+  if(!ids.includes(liveI))liveI=ids[0];
+  const s=stops[liveI],u=LIVE+encodeURIComponent(s.p);
+  box.hidden=false;
+  box.innerHTML=`<div class="lt">${ids.map(i=>`<button class="${i===liveI?'on':''}" data-live="${i}">${i===selI?'Эта сторона':stops[selI].b>=0&&stops[i].b>=0?'Напротив':'Рядом'} · №${esc(stops[i].p)}</button>`).join('')}</div>`
+    +(EMBED?`<iframe class="lf" src="${u}" title="Онлайн-табло №${esc(s.p)}" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>`:'')
+    +`<div class="ll"><a class="live" href="${u}" target="_blank" rel="noopener">№${esc(s.p)} во вкладке ${EXT}</a>${EMBED?'<button class="gm" data-reload>Обновить</button>':''}<a class="gm" href="https://www.google.com/maps/search/?api=1&query=${s.lat.toFixed(6)},${s.lon.toFixed(6)}" target="_blank" rel="noopener">Google Maps</a></div>`
+    +(s.src===1?'<p class="note">Номер этой остановки взят из OpenStreetMap, не из данных Vectalia.</p>':'');
+}
+function feedInfo(){
+  if(!M){$('finfo').textContent='';return}
+  const today=ymd(new Date()),fs=M.feeds||[{slot:'city',a:M.feed.a,b:M.feed.b}];
+  $('finfo').innerHTML=`Загружено: ${pl(stops.length,'остановка','остановки','остановок')}, ${pl(routes.length,'линия','линии','линий')}`+['city','inter'].map(s=>{const f=fs.find(x=>x.slot===s);return'<br>'+SLOTS[s]+': '+(f?esc(fmtD(f.a)+' — '+fmtD(f.b))+(today>f.b?' · <b>срок вышел, скачай свежий архив</b>':''):'не загружено')}).join('');
+  $('suClose').hidden=false;
+}
+const pl=(n,a,b,c)=>{const m=n%10,h=n%100;return n+' '+(m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c)};
+const feedOld=k=>{const f=M&&M.feeds&&M.feeds[k|0];return!!f&&ymd(new Date())>f.b};
+let tT=0;function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(tT);tT=setTimeout(()=>e.hidden=true,4200)}
+
+/* ---------- map: OSM tiles + canvas ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d');let W=1,H=1,dpr=1,raf=0,dark=false;
+const C={};
+function colors(){
+  const pr=$('probe');pr.hidden=false;for(const k of['map','ink','card','mut','acc','acc2','me']){pr.style.color=`var(--${k})`;C[k]=getComputedStyle(pr).color}pr.hidden=true;
+  const t=document.documentElement.dataset.theme;dark=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);req();
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',colors);
+new MutationObserver(colors).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+function resize(){const r=cv.getBoundingClientRect();W=Math.max(1,r.width);H=Math.max(1,r.height);dpr=Math.min(devicePixelRatio||1,2.5);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);draw()}
+const ro=new ResizeObserver(resize);ro.observe(cv);
+function req(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})}
+const SC=()=>256*2**cam.z;
+const sx=x=>(x-cam.x)*SC()+W/2,sy=y=>(y-cam.y)*SC()+H/2;
+const ZMIN=10,ZMAX=20.5,clampZ=z=>Math.max(ZMIN,Math.min(ZMAX,z));
+function fit(b,yShift=0){if(!b)return;const dx=b[2]-b[0]+1e-6,dy=b[3]-b[1]+1e-6;cam.z=clampZ(Math.log2(Math.min(W/dx,H*(1-yShift)/dy)/256)-.25);cam.x=(b[0]+b[2])/2;cam.y=(b[1]+b[3])/2;req();saveView()}
+const TC=new Map();
+function tile(z,x,y){const k=z+'/'+x+'/'+y;let t=TC.get(k);if(t){TC.delete(k);TC.set(k,t);return t}
+  t={img:new Image(),ok:false};t.img.decoding='async';t.img.onload=()=>{t.ok=true;req()};t.img.src=TILE(z,x,y);TC.set(k,t);
+  if(TC.size>600){const f=TC.keys().next().value;TC.delete(f)}return t}
+function peek(z,x,y){const t=TC.get(z+'/'+x+'/'+y);return t&&t.ok?t:null}
+function drawTiles(){
+  const S=SC(),tz=Math.max(0,Math.min(19,Math.round(cam.z))),n=2**tz,ts=S/n;
+  const ax=Math.floor((cam.x-W/2/S)*n),bx=Math.floor((cam.x+W/2/S)*n),ay=Math.max(0,Math.floor((cam.y-H/2/S)*n)),by=Math.min(n-1,Math.floor((cam.y+H/2/S)*n));
+  if(dark&&'filter'in ctx)ctx.filter='invert(1) hue-rotate(180deg) brightness(.95) contrast(.85) saturate(.7)';
+  for(let ty=ay;ty<=by;ty++)for(let tx=ax;tx<=bx;tx++){
+    const wx=((tx%n)+n)%n,px=(tx/n-cam.x)*S+W/2,py=(ty/n-cam.y)*S+H/2,t=tile(tz,wx,ty);
+    if(t.ok){ctx.drawImage(t.img,px,py,ts+.6,ts+.6);continue}
+    for(let d=1;d<=5&&tz-d>=0;d++){const f=2**d,pt=peek(tz-d,Math.floor(wx/f),Math.floor(ty/f));if(pt){const s=256/f;ctx.drawImage(pt.img,(wx%f)*s,(ty%f)*s,s,s,px,py,ts+.6,ts+.6);break}}
+  }
+  ctx.filter='none';
+}
+function tri(x,y,r,b){const a=b*Math.PI/180,s=Math.sin(a),c=-Math.cos(a);ctx.beginPath();ctx.moveTo(x+s*r,y+c*r);ctx.lineTo(x-s*r*.55-c*r*.62,y-c*r*.55+s*r*.62);ctx.lineTo(x-s*r*.55+c*r*.62,y-c*r*.55-s*r*.62);ctx.closePath();ctx.fill()}
+function marker(s,r,fill,stroke,arrow){
+  const x=sx(s.x),y=sy(s.y);ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=Math.max(1.6,r/4.5);ctx.strokeStyle=stroke;ctx.stroke();
+  if(arrow){ctx.fillStyle=arrow;if(s.b>=0)tri(x,y,r*.62,s.b);else{ctx.beginPath();ctx.arc(x,y,r*.28,0,7);ctx.fill()}}
+}
+function vis(b){if(!b)return false;const S=SC(),hw=W/2/S,hh=H/2/S;return b[0]<=cam.x+hw&&b[2]>=cam.x-hw&&b[1]<=cam.y+hh&&b[3]>=cam.y-hh}
+function strokeOff(p,off,every){
+  const n=p.length/2,ar=[];let X0=sx(p[0]),Y0=sy(p[1]),on=false,acc=every*.5;ctx.beginPath();
+  for(let i=1;i<n;i++){const X1=sx(p[i*2]),Y1=sy(p[i*2+1]),dx=X1-X0,dy=Y1-Y0,l=Math.hypot(dx,dy);if(l<1)continue;
+    if((X0<-60&&X1<-60)||(X0>W+60&&X1>W+60)||(Y0<-60&&Y1<-60)||(Y0>H+60&&Y1>H+60))on=false;
+    else{const ox=-dy/l*off,oy=dx/l*off;if(on)ctx.lineTo(X0+ox,Y0+oy);else{ctx.moveTo(X0+ox,Y0+oy);on=true}ctx.lineTo(X1+ox,Y1+oy);
+      if(every){acc+=l;if(acc>=every){acc=0;ar.push(X0+dx/2+ox,Y0+dy/2+oy,Math.atan2(dx,-dy)*180/Math.PI)}}}
+    X0=X1;Y0=Y1}
+  ctx.stroke();return ar}
+function drawRoutes(z){
+  if(!routes.length)return;
+  const w=z<12.5?1.5:z<14.5?2.3:z<16.5?3:3.6,off=z<12.5?0:w*.7,every=z>=15.2?150:0;
+  ctx.lineCap='round';ctx.lineJoin='round';
+  const one=(r,width,alpha,ev)=>{const R=routes[r];if(!rSh[r]||!vis(rBox[r]))return;ctx.strokeStyle=R.dc;ctx.fillStyle=R.dc;ctx.lineWidth=width;ctx.globalAlpha=alpha;
+    for(const s of rSh[r]){const ar=strokeOff(s.p,off,ev);for(let i=0;i<ar.length;i+=3)tri(ar[i],ar[i+1],width*2,ar[i+2])}};
+  for(let r=0;r<routes.length;r++){if(r===hl||!routes[r].main)continue;one(r,w,hl>=0?.15:.9,hl>=0?0:every)}
+  if(hl>=0)one(hl,w+2,1,every);
+  ctx.globalAlpha=1;
+}
+function draw(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=C.map||'#f2efe9';ctx.fillRect(0,0,W,H);
+  drawTiles();
+  const z=cam.z;
+  if(M){
+    ctx.lineCap='round';ctx.lineJoin='round';
+    drawRoutes(z);
+    if(selI>=0&&oppI>=0){const A=stops[selI],B=stops[oppI];ctx.setLineDash([4,5]);ctx.strokeStyle=C.ink;ctx.lineWidth=2;ctx.globalAlpha=.7;ctx.beginPath();ctx.moveTo(sx(A.x),sy(A.y));ctx.lineTo(sx(B.x),sy(B.y));ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1}
+    const big=z>=16,mid=z>=13.5,r=big?9:mid?5:3,m=30;
+    if(z>=11.5)for(let i=0;i<stops.length;i++){
+      if(i===selI||i===oppI)continue;const s=stops[i],x=sx(s.x),y=sy(s.y);if(x<-m||y<-m||x>W+m||y>H+m)continue;
+      ctx.globalAlpha=hl>=0&&!s.rs.has(hl)?.35:1;
+      if(big)marker(s,r,'#ffffff','#111418','#111418');
+      else{ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=mid?'#ffffff':'#111418';ctx.fill();if(mid){ctx.lineWidth=1.8;ctx.strokeStyle='#111418';ctx.stroke()}}
+    }
+    ctx.globalAlpha=1;
+    if(z>=16.6){
+      ctx.textBaseline='middle';ctx.lineJoin='round';const boxes=[],withName=z>=17.6;
+      const order=[selI,oppI].filter(i=>i>=0);for(let i=0;i<stops.length;i++)if(i!==selI&&i!==oppI)order.push(i);
+      for(const i of order){const s=stops[i],x=sx(s.x)+14,y=sy(s.y);if(x<-200||y<-20||x>W||y>H+20)continue;
+        ctx.font='800 13px Figtree,system-ui,sans-serif';const t1=s.p||s.name.slice(0,16),w1=ctx.measureText(t1).width;ctx.font='600 12px Figtree,system-ui,sans-serif';const t2=withName?' '+s.name:'',w2=t2?ctx.measureText(t2).width:0;
+        const bx=[x-3,y-10,x+w1+w2+3,y+10];if(boxes.some(b=>b[0]<bx[2]&&bx[0]<b[2]&&b[1]<bx[3]&&bx[1]<b[3]))continue;boxes.push(bx);
+        ctx.fillStyle='rgba(255,255,255,.88)';ctx.beginPath();ctx.roundRect?ctx.roundRect(bx[0],bx[1],bx[2]-bx[0],20,5):ctx.rect(bx[0],bx[1],bx[2]-bx[0],20);ctx.fill();
+        ctx.fillStyle=i===selI?'#e6261f':i===oppI?'#0a5cff':'#111418';ctx.font='800 13px Figtree,system-ui,sans-serif';ctx.fillText(t1,x,y+.5);
+        if(t2){ctx.fillStyle='#3d434a';ctx.font='600 12px Figtree,system-ui,sans-serif';ctx.fillText(t2,x+w1,y+.5)}if(boxes.length>90)break}
+    }
+    const R=big?13:11;
+    if(oppI>=0)marker(stops[oppI],R,C.acc2,'#ffffff','#ffffff');
+    if(selI>=0)marker(stops[selI],R+1,C.acc,'#ffffff','#ffffff');
+  }
+  if(me){const x=sx(me.x),y=sy(me.y),mpp=40075016.686*Math.cos(me.lat*Math.PI/180)/SC(),ar=me.acc/mpp;
+    if(ar>12){ctx.beginPath();ctx.arc(x,y,ar,0,7);ctx.fillStyle='rgba(26,115,232,.13)';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='rgba(26,115,232,.5)';ctx.stroke()}
+    if(me.h!=null&&isFinite(me.h)){ctx.fillStyle='rgba(26,115,232,.35)';ctx.beginPath();const a=(me.h-90)*Math.PI/180;ctx.moveTo(x,y);ctx.arc(x,y,30,a-.5,a+.5);ctx.closePath();ctx.fill()}
+    ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.fillStyle='#ffffff';ctx.fill();ctx.beginPath();ctx.arc(x,y,6.5,0,7);ctx.fillStyle=C.me;ctx.fill()}
+}
+let svT=0;function saveView(){clearTimeout(svT);svT=setTimeout(()=>{try{localStorage.setItem('abus.view',JSON.stringify({x:cam.x,y:cam.y,z:cam.z}))}catch{}},400)}
+function zoomAt(dz,px,py){const z2=clampZ(cam.z+dz),S1=SC(),wx=(px-W/2)/S1+cam.x,wy=(py-H/2)/S1+cam.y;cam.z=z2;const S2=SC();cam.x=wx-(px-W/2)/S2;cam.y=wy-(py-H/2)/S2;req();saveView()}
+let anim=0;
+function flyTo(x,y,z){
+  z=clampZ(z);const S=256*2**z,open=!$('sheet').hidden;const ty=y+(open&&W<820?H*.2/S:0),tx=x+(W>=820&&open?-230/S:0);
+  cancelAnimationFrame(anim);const s={x:cam.x,y:cam.y,z:cam.z},t0=performance.now(),D=reduce?0:450;
+  const step=t=>{const e=D?Math.min(1,(t-t0)/D):1,q=1-(1-e)**3;cam.z=s.z+(z-s.z)*q;cam.x=s.x+(tx-s.x)*q;cam.y=s.y+(ty-s.y)*q;draw();if(e<1)anim=requestAnimationFrame(step);else saveView()};
+  anim=requestAnimationFrame(step);
+}
+const P=new Map();let gst=null,pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.offsetX,y:e.offsetY});cancelAnimationFrame(anim);
+  if(P.size===1)gst={t:performance.now(),x:e.offsetX,y:e.offsetY,mv:false};else{if(gst)gst.mv=true;pinch=null}});
+cv.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const nx=e.offsetX,ny=e.offsetY;
+  if(P.size===1){const S=SC();cam.x-=(nx-p.x)/S;cam.y-=(ny-p.y)/S;if(gst&&Math.hypot(nx-gst.x,ny-gst.y)>8)gst.mv=true;p.x=nx;p.y=ny;req()}
+  else if(P.size===2){p.x=nx;p.y=ny;const[a,b]=[...P.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    if(pinch){const S=SC();cam.x-=(mx-pinch.mx)/S;cam.y-=(my-pinch.my)/S;zoomAt(Math.log2(d/pinch.d),mx,my)}pinch={d,mx,my}}});
+const up=e=>{if(!P.has(e.pointerId))return;P.delete(e.pointerId);pinch=null;if(P.size===0){if(gst&&!gst.mv&&performance.now()-gst.t<600)tap(gst.x,gst.y);gst=null;saveView()}};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(-e.deltaY*.003,e.offsetX,e.offsetY)},{passive:false});
+cv.addEventListener('dblclick',e=>zoomAt(1,e.offsetX,e.offsetY));
+$('zin').onclick=()=>zoomAt(1,W/2,H/2);$('zout').onclick=()=>zoomAt(-1,W/2,H/2);
+function tap(x,y){
+  if(!M)return;hideRes();let b=-1,bd=26*26;
+  if(cam.z>=11.5)for(let i=0;i<stops.length;i++){const dx=sx(stops[i].x)-x,dy=sy(stops[i].y)-y,d=dx*dx+dy*dy;if(d<bd){bd=d;b=i}}
+  if(b>=0)select(b);else if(selI>=0||nearMode){nearMode=false;select(-1)}
+}
+
+/* ---------- schedule & sheet ---------- */
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+function active(d){const y=ymd(d),w=(d.getDay()+6)%7;return M.svc.map(s=>{let on=s.d[w]==='1'&&y>=s.a&&y<=s.b;if(s.add.includes(y))on=true;if(s.rem.includes(y))on=false;return on})}
+const hhmm=t=>{t=((t%1440)+1440)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+function rowsFor(i){
+  const now=new Date(),m=now.getHours()*60+now.getMinutes(),td=active(now),yd=active(addDays(now,-1)),tm=active(addDays(now,1));
+  const by=new Map();
+  for(const g of DEP[i]){const[r,d,h,s]=g,key=r+'|'+d+'|'+h;let o=by.get(key);if(!o)by.set(key,o={r,d,h,nx:[],tmr:1e9,term:true});
+    if(s<0)continue;o.term=false;let t=0;
+    for(let j=4;j<g.length;j++){t+=g[j];if(td[s]&&t>=m)o.nx.push(t);if(yd[s]&&t>=1440&&t-1440>=m)o.nx.push(t-1440);if(tm[s]&&t<o.tmr)o.tmr=t}}
+  const out=[...by.values()];for(const o of out){o.nx.sort((a,b)=>a-b);o.nx=o.nx.slice(0,4)}
+  out.sort((a,b)=>(a.nx[0]??1e9)-(b.nx[0]??1e9)||(a.term-b.term)||natural(routes[a.r].n,routes[b.r].n));
+  return{out,m};
+}
+function card(i,label,cls){
+  const s=stops[i],{out,m}=rowsFor(i);
+  const rows=out.map(o=>{const R=routes[o.r];let nx='',tt='';
+    if(o.nx.length){const dm=o.nx[0]-m;nx=dm<=0?'сейчас':dm<60?dm+' мин':hhmm(o.nx[0]);tt=o.nx.slice(0,3).map(hhmm).join(' · ')}
+    else tt=feedOld(R.src)?'расписание этого фида устарело — обнови архив':o.term?'конечная — посадки нет':o.tmr<1e9?'сегодня всё · завтра с '+hhmm(o.tmr):'сегодня не ходит';
+    return`<div class="row${o.nx.length?'':' off'}"><button class="chip${hl===o.r?' hl':''}" data-r="${o.r}" style="background:${R.c};color:${R.tc}" aria-label="Показать линию ${esc(R.n)} на карте">${esc(R.n)}</button><span class="hd">→ ${esc(heads[o.h]??'')}</span><b class="nx">${esc(nx)}</b><span class="tt">${esc(tt)}</span></div>`}).join('');
+  const dist=cls==='b'&&selI>=0?' · '+Math.round(dM(stops[selI],s))+' м':'';
+  return`<article class="side ${cls}"><div class="sh"><span class="pin" style="--b:${s.b>=0?s.b:0}deg">${s.b>=0?ARROW:DOTI}</span><div><b>${label}${dist}</b><div class="sn">${esc(s.name)}${s.p?' · №'+esc(s.p):''}</div></div>${cls==='b'?`<button class="sw" data-go="${i}">Сюда</button>`:''}</div>${rows}${s.src===2?'<p class="note" style="margin:0;padding:0 12px 10px">Номер QR-табло этой остановки неизвестен: её нет в данных Vectalia и OpenStreetMap.</p>':''}</article>`;
+}
+const distM=(s)=>{const dx=(s.lon-me.lon)*Math.cos(me.lat*Math.PI/180)*KX,dy=(s.lat-me.lat)*KY;return Math.hypot(dx,dy)};
+const fmtM=d=>d<1000?Math.round(d/5)*5+' м':(d/1000).toFixed(1).replace('.',',')+' км';
+const DIRS=['на север','на северо-восток','на восток','на юго-восток','на юг','на юго-запад','на запад','на северо-запад'];
+function renderSheet(){
+  const sh=$('sheet');
+  if(!M||(selI<0&&!(nearMode&&me))){sh.hidden=true;$('lines').hidden=!routes.length;return}
+  sh.hidden=false;$('lines').hidden=true;$('sFav').hidden=selI<0||!stops[selI].code;
+  if(selI<0){
+    $('sName').textContent='Рядом с тобой';$('sNote').hidden=true;
+    const list=stops.map((s,i)=>[distM(s),i]).sort((a,b)=>a[0]-b[0]).slice(0,8);
+    $('sBody').innerHTML=list.map(([d,i])=>{const s=stops[i];return`<button class="near" data-go="${i}"><span class="pin" style="--b:${s.b>=0?s.b:0}deg">${s.b>=0?ARROW:DOTI}</span><span class="t"><b>${esc(s.name)}</b><span>№${esc(s.p)}${s.b>=0?' · '+DIRS[Math.round(s.b/45)%8]:''}</span><br>${lineChips(s)}</span><span class="d">${fmtM(d)}</span></button>`}).join('')+(list.length&&list[0][0]>3000?'<p class="note">Ближайшая остановка далеко — похоже, ты не в Аликанте.</p>':'');
+    return;
+  }
+  const s=stops[selI];$('sName').textContent=s.name;$('sNote').hidden=!routes.length;
+  $('sFav').classList.toggle('on',favs.has(s.code));$('sFav').setAttribute('aria-label',favs.has(s.code)?'Убрать из избранного':'В избранное');
+  $('sBody').innerHTML=card(selI,'Эта сторона','a')+(oppI>=0?card(oppI,s.b>=0&&stops[oppI].b>=0?'Через дорогу':'Рядом, скорее всего через дорогу','b'):'');
+}
+function select(i,fly=true){
+  selI=i;oppI=i>=0?stops[i].opp:-1;if(i>=0)nearMode=false;liveI=-1;renderSheet();renderLive();
+  if(i>=0&&fly){const s=stops[i],o=oppI>=0?stops[oppI]:s;flyTo((s.x+o.x)/2,(s.y+o.y)/2,Math.max(cam.z,17.5))}
+  req();
+}
+$('sClose').onclick=()=>{nearMode=false;select(-1)};
+$('sBody').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c){setHl(hl===+c.dataset.r?-1:+c.dataset.r);renderSheet();return}
+  const g=e.target.closest('[data-go]');if(g)select(+g.dataset.go)});
+$('liveBox').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.live!=null){liveI=+b.dataset.live;renderLive()}else if('reload'in b.dataset){const f=$('liveBox').querySelector('iframe');if(f)f.src=f.src}});
+$('lines').addEventListener('click',e=>{const b=e.target.closest('.lc');if(!b)return;setHl(hl===+b.dataset.r?-1:+b.dataset.r)});
+$('sFav').onclick=()=>{if(selI<0)return;const c=stops[selI].code;favs.has(c)?favs.delete(c):favs.add(c);saveFavs();renderSheet()};
+setInterval(()=>{if(!document.hidden&&!$('sheet').hidden)renderSheet()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('sheet').hidden)renderSheet()});
+function setHl(r){
+  hl=r;const b=$('hlb');
+  if(r<0)b.hidden=true;else{const R=routes[r];b.hidden=false;b.innerHTML=`<span class="mini" style="background:${R.c};color:${R.tc}">${esc(R.n)}</span><span>${esc(R.l||'Линия '+R.n)}</span><button aria-label="Сбросить линию"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+    b.querySelector('button').onclick=()=>{setHl(-1);renderSheet()};if(selI<0&&rBox[r])fit(rBox[r])}
+  for(const c of $('lines').children)c.classList.toggle('on',+c.dataset.r===hl);
+  req();
+}
+
+/* ---------- geolocation ---------- */
+let watchId=null,firstFix=true;
+$('locB').onclick=()=>{
+  if(!('geolocation'in navigator)){toast('Геолокация недоступна в этом браузере');return}
+  if(!window.isSecureContext){toast('Геолокация работает только на https-сайте — после заливки на Vercel заработает');return}
+  if(watchId==null){firstFix=true;$('locB').classList.add('wait');
+    watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:5000,timeout:30000})}
+  else if(me){nearMode=true;select(-1,false);renderSheet();flyTo(me.x,me.y,Math.max(cam.z,17))}
+};
+function onPos(p){
+  const{latitude:lat,longitude:lon,accuracy,heading}=p.coords,[X,Y]=merc(lon,lat);
+  me={x:X,y:Y,lat,lon,acc:accuracy||0,h:heading};$('locB').classList.remove('wait');$('locB').classList.add('on');
+  if(firstFix){firstFix=false;if(M){nearMode=true;select(-1,false);renderSheet()}flyTo(X,Y,17)}
+  else if(nearMode&&selI<0)renderSheet();
+  req();
+}
+function onErr(e){$('locB').classList.remove('wait');
+  toast(e.code===1?'Доступ к геолокации запрещён — разреши его для этого сайта в настройках браузера':'Не удалось определить место: '+e.message);
+  if(e.code===1&&watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null}}
+
+/* ---------- search & favourites ---------- */
+const res=$('res');
+function hideRes(){res.hidden=true}
+function lineChips(s){return[...s.rs].sort((a,b)=>natural(routes[a].n,routes[b].n)).slice(0,7).map(r=>`<span class="mini" style="background:${routes[r].c};color:${routes[r].tc}">${esc(routes[r].n)}</span>`).join('')}
+function stopRow(i){const s=stops[i];return`<button data-s="${i}"><span class="t"><b>${esc(s.name)}</b><span>№${esc(s.p)}${s.b>=0?' · '+DIRS[Math.round(s.b/45)%8]:''}</span></span><span>${lineChips(s)}</span></button>`}
+$('q').addEventListener('input',()=>{
+  const q=norm($('q').value.trim());if(!q||!M){hideRes();return}
+  let h='';const rr=routes.map((R,i)=>[R,i]).filter(([R])=>norm(R.n)===q||norm(R.n).replace(/^0+/,'')===q.replace(/^0+/,'')).slice(0,3);
+  for(const[R,i]of rr)h+=`<button data-l="${i}"><span class="mini" style="background:${R.c};color:${R.tc}">${esc(R.n)}</span><span class="t"><b>Линия ${esc(R.n)}</b><span>${esc(R.l)}</span></span></button>`;
+  const words=q.split(/\s+/),hits=[];
+  for(let i=0;i<stops.length&&hits.length<40;i++){const s=stops[i];if(s.p.startsWith(q)||norm(s.code)===q||words.every(w=>s.nn.includes(w)))hits.push(i)}
+  hits.sort((a,b)=>(stops[b].p===q)-(stops[a].p===q)||natural(stops[a].name,stops[b].name));
+  h+=hits.map(stopRow).join('');
+  if(/^\d{3,5}$/.test(q)&&!hits.some(i=>stops[i].p===q))h+=`<a href="${LIVE}${q}" target="_blank" rel="noopener"><span class="t"><b>Открыть онлайн-табло №${q}</b><span>Номера нет в расписании, но страница может существовать</span></span></a>`;
+  res.innerHTML=h||'<p>Ничего не нашлось</p>';res.dataset.m='q';res.hidden=false;
+});
+$('q').addEventListener('keydown',e=>{if(e.key==='Escape'){$('q').value='';hideRes()}if(e.key==='Enter'){const f=res.querySelector('button');if(f)f.click()}});
+res.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.s!=null){hideRes();$('q').blur();select(+b.dataset.s)}
+  else if(b.dataset.l!=null){hideRes();$('q').blur();nearMode=false;select(-1,false);setHl(+b.dataset.l)}});
+$('favB').onclick=()=>{
+  if(!res.hidden&&res.dataset.m==='f'){hideRes();return}
+  const list=[...favs].map(c=>stops.findIndex(s=>s.code===c)).filter(i=>i>=0);
+  res.innerHTML=list.length?list.map(stopRow).join(''):'<p>Пока пусто. Открой остановку и нажми звёздочку.</p>';res.dataset.m='f';res.hidden=false;
+};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.sbox')&&!e.target.closest('#favB'))hideRes()});
+$('favB').classList.toggle('on',favs.size>0);
+function saveFavs(){try{localStorage.setItem('abus.favs',JSON.stringify([...favs]))}catch{}$('favB').classList.toggle('on',favs.size>0)}
+
+/* ---------- load / persist ---------- */
+const status=(t,err)=>{const p=$('prog');p.textContent=t;p.classList.toggle('err',!!err)};
+function idb(){return new Promise((ok,no)=>{const r=indexedDB.open('alicante-bus',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function idbGet(k){const d=await idb();return new Promise((ok,no)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>ok(q.result??null);q.onerror=()=>no(q.error)})}
+async function idbSet(k,v){try{const d=await idb();d.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch{}}
+const RAW={};
+async function getRaw(s){if(RAW[s])return RAW[s];try{return await idbGet('feed:'+s)}catch{return null}}
+async function rebuild(){
+  const feeds=[];for(const s of['city','inter']){const b=await getRaw(s);if(b)feeds.push({F:await unzip(b),clip:s==='inter',slot:s})}
+  if(!feeds.length)return null;
+  const t0=performance.now(),first=false;const m=await build(feeds,status,BASE);const txt=JSON.stringify(m);use(m,first);idbSet('model',txt);
+  status(`Готово за ${((performance.now()-t0)/1000).toFixed(1)} с`);return txt;
+}
+async function handleFiles(fl){
+  if(!fl.length)return;
+  try{
+    status('Читаю файлы…');const zips=[],txts=[];
+    for(const f of fl){const h=new Uint8Array(await f.slice(0,2).arrayBuffer());(h[0]===0x50&&h[1]===0x4b?zips:txts).push(f)}
+    if(!zips.length){const F=new Map();for(const f of txts){const n=f.name.toLowerCase().split('/').pop();if(WANT.has(n))F.set(n,fileEntry(f))}
+      const s=await classify(F);const m=await build([{F,clip:s==='inter',slot:s}],status,BASE);const txt=JSON.stringify(m);use(m,true);idbSet('model',txt);status('Готово');$('setup').hidden=true;return}
+    const got=[];
+    for(const f of zips){const buf=await f.arrayBuffer();const s=await classify(await unzip(buf));RAW[s]=buf;idbSet('feed:'+s,buf);got.push(s)}
+    for(const s of(M?.slots||[]))if(!got.includes(s)&&!(await getRaw(s))){status(`На этом устройстве нет архива «${SLOTS[s]}». Выбери оба архива вместе, иначе он пропадёт с карты.`,true);return}
+    await rebuild();for(const x of got)idbSet('at:'+x,Date.now());$('setup').hidden=true;if(bounds)fit(bounds);
+  }catch(err){console.error(err);status('Не получилось: '+err.message,true);$('setup').hidden=false}
+}
+$('file').addEventListener('change',e=>{const fl=[...e.target.files];e.target.value='';handleFiles(fl)});
+$('setup').addEventListener('dragover',e=>e.preventDefault());
+$('setup').addEventListener('drop',e=>{e.preventDefault();handleFiles([...e.dataTransfer.files])});
+$('dataB').onclick=()=>{hideRes();$('setup').hidden=false;feedInfo()};
+$('suClose').onclick=()=>{$('setup').hidden=true;resize()};
+
+const AUTO=[['city',7,['gtfs.zip','https://files.mobilitydatabase.org/mdb-2822/latest.zip']],['inter',4,['gtfs-inter.zip','https://files.mobilitydatabase.org/mdb-1870/latest.zip']]];
+async function autoLoad(){
+  let changed=false;const now=Date.now();
+  for(const[s,days,urls]of AUTO){
+    let last=0;try{last=+(await idbGet('at:'+s))||0}catch{}
+    if(M.slots?.includes(s)&&now-last<days*864e5)continue;
+    if(s==='inter'&&navigator.connection?.saveData)continue;
+    for(const u of urls){
+      if(location.protocol==='file:'&&!/^https:/.test(u))continue;
+      try{const r=await fetch(u,{cache:'no-cache'});if(!r.ok)continue;const buf=await r.arrayBuffer(),h=new Uint8Array(buf,0,2);if(h[0]!==0x50||h[1]!==0x4b)continue;
+        RAW[s]=buf;idbSet('feed:'+s,buf);idbSet('at:'+s,now);changed=true;break}catch{}
+    }
+  }
+  try{
+    if(changed){toast('Обновляю маршруты и расписание…');await rebuild();toast('Маршруты загружены')}
+    else if(!M.routes.length&&(await getRaw('city')||await getRaw('inter')))await rebuild();
+  }catch(e){console.error(e)}
+}
+async function start(){
+  colors();resize();
+  let t=null;try{t=await idbGet('model')}catch{}
+  const hadView=!!localStorage.getItem('abus.view');let ok=false;
+  if(t){try{const m=JSON.parse(t);if(m.v>=3){use(m,!hadView);ok=true}}catch{}}
+  if(!ok)use(baseModel(),!hadView);
+  autoLoad();
+}
+start();
+</script>
+</body>
+</html>

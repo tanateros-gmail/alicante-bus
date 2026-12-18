@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/gtfs.zip", "destination": "https://files.mobilitydatabase.org/mdb-2822/latest.zip" },
+    { "source": "/gtfs-inter.zip", "destination": "https://files.mobilitydatabase.org/mdb-1870/latest.zip" }
+  ]
+}
