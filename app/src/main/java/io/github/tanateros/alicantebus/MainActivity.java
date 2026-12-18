@@ -123,12 +123,17 @@ public class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri u = request.getUrl();
             if (!request.isForMainFrame() || HOST.equals(u.getHost())) return false;
+            Intent open = new Intent(Intent.ACTION_VIEW, u);
             if (BOARD_HOST.equals(u.getHost())) {
-                startActivity(new Intent(MainActivity.this, BoardActivity.class).setData(u));
-                return true;
+                // Ask the browser to show the arrivals page as a custom tab over the app:
+                // it is the real browser, and its close button returns to the map.
+                Bundle tab = new Bundle();
+                tab.putBinder("android.support.customtabs.extra.SESSION", null);
+                open.putExtras(tab);
+                open.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xFFE6261F);
             }
             try {
-                startActivity(new Intent(Intent.ACTION_VIEW, u));
+                startActivity(open);
             } catch (ActivityNotFoundException ignored) {
                 // no app can open this link: stay on the map
             }
