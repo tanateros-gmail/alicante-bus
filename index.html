@@ -58,6 +58,8 @@ header>*{pointer-events:auto}
 #hlb svg{width:18px;height:18px}
 .attr{position:absolute;right:0;bottom:0;z-index:3;font-size:11px;background:color-mix(in srgb,var(--card) 80%,transparent);padding:1px 6px;border-top-left-radius:6px;color:var(--mut)}
 .attr a{color:inherit}
+.attr .apk a{color:var(--link)}
+.inapp .apk{display:none!important}
 #lines{position:absolute;left:0;right:0;bottom:20px;z-index:4;display:flex;gap:6px;overflow-x:auto;padding:6px 12px;scrollbar-width:none}
 #lines::-webkit-scrollbar{display:none}
 .lc{flex:none;min-width:46px;height:38px;padding:0 8px;border-radius:10px;border:2px solid #fff;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 2px 8px #0003}
@@ -84,7 +86,7 @@ header>*{pointer-events:auto}
   <button class="ib" id="zout" aria-label="Отдалить">−</button>
 </div>
 <div id="lines" hidden></div>
-<div class="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · расписание Vectalia/NAP</div>
+<div class="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://www.transportes.gob.es/" target="_blank" rel="noopener">Powered by MITRAMS</a><span class="apk"> · <a href="https://github.com/tanateros-gmail/alicante-bus/releases/latest/download/alicante-bus.apk" target="_blank" rel="noopener"><b>Android-приложение</b></a></span></div>
 <div id="toast" hidden role="status"></div>
 </div>
 
@@ -174,7 +176,8 @@ header>*{pointer-events:auto}
     <p id="prog" role="status"></p>
     <p id="finfo" class="mut"></p>
     <button class="btn ghost" id="suClose" hidden>К карте</button>
-    <p class="fine mut">Карта © участники OpenStreetMap. Расписание: Vectalia / NAP (nap.transportes.gob.es), зеркало MobilityData.</p>
+    <p class="apk"><a class="btn ghost" href="https://github.com/tanateros-gmail/alicante-bus/releases/latest/download/alicante-bus.apk" target="_blank" rel="noopener">Скачать приложение для Android (APK)</a></p>
+    <p class="fine mut">Карта © участники OpenStreetMap (ODbL). Городские линии: данные Vectalia из Национальной точки доступа, Powered by <a href="https://www.transportes.gob.es/" target="_blank" rel="noopener">MITRAMS</a>, обработаны. Пригородные линии: Generalitat Valenciana, CC BY, обработаны. Номера части пригородных остановок: OpenStreetMap. Приложение неофициальное и не связано с Vectalia, TAM и перечисленными источниками.</p>
   </div>
 </section>
 
@@ -241,7 +244,9 @@ const bearing=(dx,dy)=>Math.round((Math.atan2(dx,-dy)*180/Math.PI+360)%360);
 const simName=(a,b)=>{a=norm(a).replace(/[^a-z0-9]/g,'');b=norm(b).replace(/[^a-z0-9]/g,'');return a&&b&&(a===b||a.includes(b)||b.includes(a)||a.slice(0,10)===b.slice(0,10))};
 
 /* Alicante metro area: the regional intercity feed is cut to this box */
-const BBOX=[38.29,-0.62,38.47,-0.35];
+const BBOX=[38.25,-0.63,38.47,-0.35];
+/* agencies of the regional feed that run the Alicante metropolitan (TAM) lines and the airport line */
+const TAM_AG=new Set(['1932031151','5025','2920633051','6020']);
 const inBox=(lat,lon)=>lat>=BBOX[0]&&lat<=BBOX[2]&&lon>=BBOX[1]&&lon<=BBOX[3];
 const SLOTS={city:'Городские автобусы',inter:'Пригородные TAM'};
 async function classify(F){
@@ -285,7 +290,7 @@ async function build(feeds,prog,base){
     const F=feeds[k].F,P=k+':';
     prog(lab(k,'линии и рейсы…'));
     {const A=await table(F.get('agency.txt'));fmeta[k]={slot:feeds[k].slot||'city',name:A.rows.map(r=>A.g(r,'agency_name')).filter(Boolean).slice(0,2).join(', '),a:'',b:''}}
-    {const T=await table(F.get('routes.txt'));for(const r of T.rows){let c=T.g(r,'route_color'),tc=T.g(r,'route_text_color');c=/^[0-9a-f]{6}$/i.test(c)?'#'+c.toLowerCase():PAL[routes0.length%PAL.length];tc=/^[0-9a-f]{6}$/i.test(tc)?'#'+tc.toLowerCase():'';if(!tc||tc===c)tc=lum(c)>.6?'#111111':'#ffffff';rid.set(P+T.g(r,'route_id'),routes0.length);{const n=T.g(r,'route_short_name')||T.g(r,'route_long_name')||T.g(r,'route_id'),l=T.g(r,'route_long_name');routes0.push({n,l,c,tc,src:k,x:/^(ESP|19[12])$/i.test(n)||/^ESPECIAL/i.test(l)?1:0})}}}
+    {const T=await table(F.get('routes.txt')),inter=feeds[k].slot==='inter',tamOnly=inter&&T.rows.some(r=>TAM_AG.has(T.g(r,'agency_id')));for(const r of T.rows){if(tamOnly&&!TAM_AG.has(T.g(r,'agency_id')))continue;let c=T.g(r,'route_color'),tc=T.g(r,'route_text_color');c=/^[0-9a-f]{6}$/i.test(c)?'#'+c.toLowerCase():PAL[routes0.length%PAL.length];tc=/^[0-9a-f]{6}$/i.test(tc)?'#'+tc.toLowerCase():'';if(!tc||tc===c)tc=lum(c)>.6?'#111111':'#ffffff';rid.set(P+T.g(r,'route_id'),routes0.length);{let n=T.g(r,'route_short_name')||T.g(r,'route_long_name')||T.g(r,'route_id'),l=T.g(r,'route_long_name');if(inter){n=n.replace(/^L(?=\d)/,'');l=l.replace(/^[A-Za-z]{0,2}\d+[A-Za-z]{0,2}\*?_\s*/,'').replace(/\s*\[\d{4}\]\s*$/,'')}routes0.push({n,l,c,tc,src:k,x:/^(ESP|19[12])$/i.test(n)||/^ESPECIAL/i.test(l)?1:0})}}}
     {const T=await table(F.get('calendar.txt'));for(const r of T.rows){const s=svc0[gs(P+T.g(r,'service_id'),k)];s.d=['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].map(x=>T.g(r,x)==='1'?'1':'0').join('');s.a=T.g(r,'start_date')||s.a;s.b=T.g(r,'end_date')||s.b}}
     {const T=await table(F.get('calendar_dates.txt'));for(const r of T.rows){const s=svc0[gs(P+T.g(r,'service_id'),k)];(T.g(r,'exception_type')==='1'?s.add:s.rem).push(T.g(r,'date'))}}
     {const T=await table(F.get('feed_info.txt'));const r=T.rows[0];if(r){fmeta[k].a=T.g(r,'feed_start_date');fmeta[k].b=T.g(r,'feed_end_date')}}
@@ -379,7 +384,7 @@ async function build(feeds,prog,base){
   }
   const enc=p=>{const o=[p[0],p[1]];for(let i=2;i<p.length;i++)o.push(p[i]-p[i-2]);return o};
   const fa=fmeta.map(f=>f.a).sort()[0],fb=fmeta.map(f=>f.b).sort()[0];
-  return {v:3,built:Date.now(),feed:{a:fa,b:fb},feeds:fmeta,slots:feeds.map(f=>f.slot||'city'),o:[+la.toFixed(6),+lo.toFixed(6)],routes,heads,svc:svc.map(({src,...s})=>s),
+  return {v:4,built:Date.now(),feed:{a:fa,b:fb},feeds:fmeta,slots:feeds.map(f=>f.slot||'city'),o:[+la.toFixed(6),+lo.toFixed(6)],routes,heads,svc:svc.map(({src,...s})=>s),
     stops:keep.map((i,n)=>[raw[i].code,raw[i].name,KX_[n],KY_[n],brg[n],opp[n],raw[i].src]),
     shapes:shapes.map(s=>({r:s.r,d:s.d,p:enc(s.p)})),dep};
 }
@@ -677,9 +682,10 @@ function lineChips(s){return[...s.rs].sort((a,b)=>natural(routes[a].n,routes[b].
 function stopRow(i){const s=stops[i];return`<button data-s="${i}"><span class="t"><b>${esc(s.name)}</b><span>№${esc(s.p)}${s.b>=0?' · '+DIRS[Math.round(s.b/45)%8]:''}</span></span><span>${lineChips(s)}</span></button>`}
 $('q').addEventListener('input',()=>{
   const q=norm($('q').value.trim());if(!q||!M){hideRes();return}
-  let h='';const rr=routes.map((R,i)=>[R,i]).filter(([R])=>norm(R.n)===q||norm(R.n).replace(/^0+/,'')===q.replace(/^0+/,'')).slice(0,3);
+  let h='';const qa=q.replace(/аэропорт[а-я]*|aeropuerto|aeroport|airport/g,'aerop'),wq=qa.split(/\s+/);
+  const rr=routes.map((R,i)=>[R,i]).filter(([R])=>{const n=norm(R.n);return n===q||n.replace(/^0+/,'')===q.replace(/^0+/,'')||(qa.length>=3&&wq.every(w=>norm(R.l||'').includes(w)))}).slice(0,6);
   for(const[R,i]of rr)h+=`<button data-l="${i}"><span class="mini" style="background:${R.c};color:${R.tc}">${esc(R.n)}</span><span class="t"><b>Линия ${esc(R.n)}</b><span>${esc(R.l)}</span></span></button>`;
-  const words=q.split(/\s+/),hits=[];
+  const words=wq,hits=[];
   for(let i=0;i<stops.length&&hits.length<40;i++){const s=stops[i];if(s.p.startsWith(q)||norm(s.code)===q||words.every(w=>s.nn.includes(w)))hits.push(i)}
   hits.sort((a,b)=>(stops[b].p===q)-(stops[a].p===q)||natural(stops[a].name,stops[b].name));
   h+=hits.map(stopRow).join('');
@@ -750,10 +756,11 @@ async function autoLoad(){
   }catch(e){console.error(e)}
 }
 async function start(){
+  if(location.hostname==='appassets.androidplatform.net')document.documentElement.classList.add('inapp');
   colors();resize();compass();
   let t=null;try{t=await idbGet('model')}catch{}
   const hadView=!!localStorage.getItem('abus.view');let ok=false;
-  if(t){try{const m=JSON.parse(t);if(m.v>=3){use(m,!hadView);ok=true}}catch{}}
+  if(t){try{const m=JSON.parse(t);if(m.v>=4){use(m,!hadView);ok=true}}catch{}}
   if(!ok)use(baseModel(),!hadView);
   autoLoad();
 }
