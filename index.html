@@ -133,6 +133,7 @@ header>*{pointer-events:auto}
 .lvfail p+p{margin-top:6px;font-size:14px;color:var(--mut)}
 details.raw{margin:8px 0 0;font-size:13px}
 details.raw summary{cursor:pointer;color:var(--mut)}
+details.raw .cp{margin-top:6px;border:1px solid var(--line);background:none;border-radius:10px;min-height:40px;padding:0 14px;font-weight:700;cursor:pointer}
 details.raw textarea{width:100%;margin-top:6px;font:12px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:10px;padding:8px;background:none;resize:vertical}
 span.chip{cursor:default}
 .big{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:68px;padding:10px 18px;border-radius:16px;margin:8px 0;font-weight:800;font-size:21px;line-height:1.2;text-decoration:none;color:#fff}
@@ -157,8 +158,8 @@ span.chip{cursor:default}
     <button class="fav" id="sFav" aria-label="В избранное"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>
     <button id="sClose" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
-  <div id="sBody"></div>
   <div id="liveBox" hidden></div>
+  <div id="sBody"></div>
   <p class="note" id="sNote">Время берётся с онлайн-табло Vectalia, той же страницы, что открывается по QR-коду на остановке, и обновляется раз в минуту, пока карточка открыта.</p>
 </section>
 
@@ -673,13 +674,17 @@ function parseBoard(html){
   const by=new Map();
   for(const r of rows){const k=lineKey(r.line)+'|'+norm(r.dest);const o=by.get(k);if(o)o.t.push(...r.t);else by.set(k,{line:r.line.replace(/^l[ií]nea\s*/i,''),dest:r.dest.replace(/^[-–:·→>\s]+/,''),t:r.t.slice()})}
   const out=[...by.values()];for(const o of out)o.t.sort((a,b)=>a.m-b.m);out.sort((a,b)=>a.t[0].m-b.t[0].m||natural(a.line,b.line));
-  const text=ch.join('\n').slice(0,4000);
-  if(out.length)return{ok:true,rows:out,text};
-  if(NOSVC.test(text))return{ok:true,rows:[],text};
-  return{ok:false,kind:'parse',text}}
+  const text=ch.join('\n');
+  if(out.length)return{ok:true,rows:out};
+  if(NOSVC.test(text))return{ok:true,rows:[]};
+  return{ok:false,kind:'parse',text:cleanHtml(doc)}}
+function cleanHtml(doc){
+  const b=doc.body;if(!b)return'';
+  for(const e of b.querySelectorAll('*'))for(const a of[...e.attributes])if(!/^(class|id|alt|title|colspan)$/.test(a.name))e.removeAttribute(a.name);
+  return b.innerHTML.replace(/<!--[\s\S]*?-->/g,'').replace(/\s+/g,' ').replace(/> </g,'><').trim().slice(0,12000)}
 async function boardGet(p,signal){
   const url=IN_APP?'/live?p='+encodeURIComponent(p)+'&t='+Date.now():LIVE+encodeURIComponent(p);
-  const ctl=new AbortController(),stop=()=>ctl.abort();signal.addEventListener('abort',stop);const to=setTimeout(stop,20000);
+  const ctl=new AbortController(),stop=()=>ctl.abort();signal.addEventListener('abort',stop);const to=setTimeout(stop,25000);
   try{
     let r;try{r=await fetch(url,{signal:ctl.signal,cache:'no-store',credentials:IN_APP?'same-origin':'omit',referrerPolicy:'no-referrer'})}
     catch(e){if(signal.aborted)throw e;return{ok:false,kind:ctl.signal.aborted?'slow':IN_APP||!navigator.onLine?'net':'cors'}}
@@ -721,7 +726,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lv.ps.len
 const tLabel=t=>!t?'':t.m<=0?'сейчас':t.gt?'>'+t.m+' мин':t.m>=60&&t.at?t.at:t.m+' мин';
 function failText(r){
   const why={cors:'Сайт не может прочитать табло Vectalia: браузер не даёт странице читать чужой сайт, если тот этого не разрешил.',
-    net:'Нет связи с табло Vectalia.',slow:'Табло Vectalia не ответило за 20 секунд.',denied:'Табло Vectalia отказало в доступе.',
+    net:'Нет связи с табло Vectalia.',slow:'Табло Vectalia не ответило за 25 секунд.',denied:'Табло Vectalia отказало в доступе.',
     http:'Табло Vectalia ответило ошибкой '+(r.code||'')+'.',parse:'Табло ответило, но время в его ответе не удалось разобрать.'}[r.kind]||'Не удалось получить время с табло.';
   return why}
 function liveRows(i){
@@ -735,7 +740,8 @@ function liveRows(i){
     const chip=R?`<button class="chip${hl===ri?' hl':''}" data-r="${ri}" style="background:${R.c};color:${R.tc}" aria-label="Показать линию ${esc(o.line)} на карте">${esc(o.line)}</button>`:`<span class="chip" style="background:var(--ink);color:var(--bg)">${esc(o.line)}</span>`;
     return`<div class="row">${chip}<span class="hd">${o.dest?'→ '+esc(o.dest):''}</span><b class="nx">${esc(tLabel(o.t[0]))}</b><span class="tt">${esc(o.t.slice(1,3).map(tLabel).join(' · '))}</span></div>`}).join('');
 }
-const rawBox=r=>r.kind==='parse'&&r.text?`<details class="raw"><summary>Что ответило табло (для отладки)</summary><textarea readonly rows="8">${esc(r.text)}</textarea></details>`:'';
+let rawOpen=false;
+const rawBox=r=>r.kind==='parse'&&r.text?`<details class="raw"${rawOpen?' open':''}><summary>Что ответило табло (для отладки)</summary><textarea readonly rows="8">${esc(r.text)}</textarea><button class="cp" data-copy>Скопировать</button></details>`:'';
 function card(i,label,cls){
   const s=stops[i];
   const dist=cls==='b'&&selI>=0?' · '+Math.round(dM(stops[selI],s))+' м':'';
@@ -746,7 +752,7 @@ function liveBody(){
   const bar=lv.ps.length?`<div class="lvbar${lv.busy?' busy':''}" id="lvBar"><span class="t"></span><button data-live>${REFRESH}Обновить</button></div>`:'';
   // every board failed: one message, then only the official board buttons below
   if(lv.ps.length&&res.every(r=>r&&!r.ok)){const r=res[0];
-    return bar+`<div class="lvfail"><p>${esc(failText(r))}</p><p>Открой официальное табло кнопкой ниже${r.kind==='cors'&&!IN_APP?` или поставь <a href="${APK}" target="_blank" rel="noopener">Android-приложение</a>: в нём время с табло показывается прямо здесь`:''}.</p>${rawBox(r)}</div>`}
+    return bar+`<div class="lvfail"><p>${esc(failText(r))}</p><p>Открой официальное табло кнопкой выше${r.kind==='cors'&&!IN_APP?` или поставь <a href="${APK}" target="_blank" rel="noopener">Android-приложение</a>: в нём время с табло показывается прямо здесь`:''}.</p>${rawBox(r)}</div>`}
   return bar+card(selI,'Эта сторона','a')+(oppI>=0?card(oppI,s.b>=0&&stops[oppI].b>=0?'Через дорогу':'Рядом, скорее всего через дорогу','b'):'');
 }
 const distM=(s)=>{const dx=(s.lon-me.lon)*Math.cos(me.lat*Math.PI/180)*KX,dy=(s.lat-me.lat)*KY;return Math.hypot(dx,dy)};
@@ -772,7 +778,10 @@ function select(i,fly=true){
   req();
 }
 $('sClose').onclick=()=>{nearMode=false;select(-1)};
+$('sBody').addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.raw'))rawOpen=e.target.open},true);
 $('sBody').addEventListener('click',e=>{if(e.target.closest('[data-live]')){liveLoad();return}
+  const cp=e.target.closest('[data-copy]');if(cp){const ta=cp.parentNode.querySelector('textarea');const done=()=>toast('Скопировано');
+    (navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(done,()=>{ta.focus();ta.select();try{document.execCommand('copy');done()}catch{}});return}
   const c=e.target.closest('button.chip');if(c){setHl(hl===+c.dataset.r?-1:+c.dataset.r);renderSheet();return}
   const g=e.target.closest('[data-go]');if(g)select(+g.dataset.go)});
 $('lines').addEventListener('click',e=>{const b=e.target.closest('.lc');if(!b)return;setHl(hl===+b.dataset.r?-1:+b.dataset.r)});

@@ -7,9 +7,12 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
-import android.webkit.CookieManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -17,21 +20,25 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+import org.json.JSONArray;
+import org.json.JSONException;
 
 /**
  * Shows the bundled page (assets/index.html) in a WebView under a fake https
  * origin, so the page gets a secure context: geolocation and IndexedDB work.
- * The timetable archives and the stop arrival boards (qr.vectalia.es) are fetched
- * natively, from the phone itself, which avoids browser CORS limits.
+ * The timetable archives are fetched natively, which avoids browser CORS limits.
+ * A stop's arrival board (qr.vectalia.es) fills in its times with its own script,
+ * so it is opened in a hidden WebView, like a browser tab nobody looks at, and the
+ * page gets the board's HTML once the times are on it.
  */
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
@@ -49,8 +56,18 @@ public class MainActivity extends Activity {
             + "var s=q('sheet');if(s&&!s.hidden){q('sClose').click();return true}"
             + "return false})()";
 
+    /** True once the board's script has put arrival times (or a "no buses" text) on the page. */
+    private static final String READY_JS = "(function(){var b=document.body;if(!b)return false;"
+            + "var t=b.innerText||b.textContent||'';"
+            + "return /\\d+\\s*(min|')|en parada|llegando|inminente|no hay|sin servicio|sin datos|sin informaci/i.test(t)})()";
+    /** The board's HTML as it is now, with the content of same-site frames appended. */
+    private static final String GRAB_JS = "(function(){var h=document.documentElement.outerHTML;"
+            + "try{var f=document.querySelectorAll('iframe');for(var i=0;i<f.length;i++){try{var d=f[i].contentDocument;"
+            + "if(d&&d.body)h+='<div data-frame>'+d.body.innerHTML+'</div>'}catch(e){}}}catch(e){}return h})()";
+    private static final long BOARD_WAIT_MS = 15000;
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
     private WebView web;
-    private String userAgent;
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
 
@@ -66,7 +83,6 @@ public class MainActivity extends Activity {
         s.setGeolocationEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        userAgent = s.getUserAgentString();
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         web.loadUrl(HOME);
@@ -193,67 +209,119 @@ public class MainActivity extends Activity {
         return new WebResourceResponse("application/zip", null, 200, "OK", headers, c.getInputStream());
     }
 
+    /** One board request: a hidden WebView and the result it hands back to the waiting thread. */
+    private static final class BoardJob {
+        final CountDownLatch done = new CountDownLatch(1);
+        volatile String html;
+        volatile int status = 200;
+        WebView view;          // touched on the UI thread only
+        boolean closed;        // UI thread only
+        boolean finished;      // UI thread only
+        long deadline;
+    }
+
     /**
-     * Reads the arrivals page of one stop, the same page its QR code opens, as the
-     * phone's own browser would: same user agent, same cookies. The page script
-     * parses it. Network errors come back as 504, so the page can tell them apart.
+     * Called on a WebView network thread: opens the board in a hidden WebView on the
+     * UI thread and waits for its HTML. Network errors come back as 504.
      */
     private WebResourceResponse board(String stop) {
         if (stop == null || !stop.matches("\\d{1,6}")) return fail(400, "Bad Request");
-        String url = BOARD + stop;
-        HttpURLConnection c = null;
+        final BoardJob job = new BoardJob();
+        ui.post(() -> openBoard(job, BOARD + stop));
+        boolean ok;
         try {
-            c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(10000);
-            c.setReadTimeout(15000);
-            c.setInstanceFollowRedirects(true);
-            c.setUseCaches(false);
-            if (userAgent != null) c.setRequestProperty("User-Agent", userAgent);
-            c.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-            c.setRequestProperty("Accept-Language", "es-ES,es;q=0.9,en;q=0.6");
-            CookieManager jar = CookieManager.getInstance();
-            String cookies = jar.getCookie(url);
-            if (cookies != null && !cookies.isEmpty()) c.setRequestProperty("Cookie", cookies);
-            int code = c.getResponseCode();
-            for (Map.Entry<String, List<String>> h : c.getHeaderFields().entrySet()) {
-                if (h.getKey() == null || !"set-cookie".equalsIgnoreCase(h.getKey())) continue;
-                for (String v : h.getValue()) jar.setCookie(url, v);
-            }
-            jar.flush();
-            if (code < 200 || (code >= 300 && code < 400) || code > 599) code = 502;
-            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-            byte[] body = in == null ? new byte[0] : readAll(in, 3_000_000);
-            Map<String, String> headers = new HashMap<>();
-            headers.put("Cache-Control", "no-store");
-            return new WebResourceResponse("text/html", charset(c.getContentType()), code,
-                    code == 200 ? "OK" : "Upstream " + code, headers, new ByteArrayInputStream(body));
-        } catch (IOException e) {
-            return fail(504, "Gateway Timeout");
-        } finally {
-            if (c != null) c.disconnect();
+            ok = job.done.await(BOARD_WAIT_MS + 7000, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            ok = false;
         }
+        ui.post(() -> closeBoard(job));
+        String html = job.html;
+        if (!ok || html == null) return fail(504, "Gateway Timeout");
+        int code = job.status;
+        if (code < 200 || (code >= 300 && code < 400) || code > 599) code = 502;
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "no-store");
+        return new WebResourceResponse("text/html", "utf-8", code, code == 200 ? "OK" : "Upstream " + code,
+                headers, new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8)));
     }
 
-    private static String charset(String contentType) {
-        if (contentType != null) {
-            for (String part : contentType.split(";")) {
-                String t = part.trim();
-                if (t.toLowerCase(Locale.ROOT).startsWith("charset=")) return t.substring(8).replace("\"", "").trim();
+    private void openBoard(final BoardJob job, String url) {
+        if (job.closed) return;
+        WebView w = new WebView(this);
+        job.view = w;
+        job.deadline = SystemClock.uptimeMillis() + BOARD_WAIT_MS;
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setBlockNetworkImage(true);
+        w.layout(0, 0, 1080, 1920);
+        w.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return !BOARD_HOST.equals(r.getUrl().getHost()); // stay on the board site
             }
-        }
-        return "utf-8";
+
+            @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
+                if (r.isForMainFrame()) job.status = e.getStatusCode();
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+                if (!r.isForMainFrame() || job.finished) return;
+                job.finished = true;
+                job.status = 504;
+                job.html = "";
+                job.done.countDown();
+            }
+
+            @Override
+            public void onPageFinished(WebView v, String u) {
+                if (job.status >= 400) grab(job);
+                else poll(job);
+            }
+        });
+        w.loadUrl(url);
+        ui.postDelayed(() -> grab(job), BOARD_WAIT_MS + 1000); // if the page never finishes loading
     }
 
-    private static byte[] readAll(InputStream in, int limit) throws IOException {
-        try (InputStream s = in) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buf = new byte[16384];
-            int n;
-            while ((n = s.read(buf)) > 0) {
-                out.write(buf, 0, n);
-                if (out.size() > limit) break;
-            }
-            return out.toByteArray();
+    private void poll(final BoardJob job) {
+        if (job.closed || job.finished) return;
+        job.view.evaluateJavascript(READY_JS, ready -> {
+            if (job.closed || job.finished) return;
+            if ("true".equals(ready) || SystemClock.uptimeMillis() > job.deadline) grab(job);
+            else ui.postDelayed(() -> poll(job), 500);
+        });
+    }
+
+    private void grab(final BoardJob job) {
+        if (job.closed || job.finished) return;
+        job.view.evaluateJavascript(GRAB_JS, value -> {
+            if (job.closed || job.finished) return;
+            job.finished = true;
+            job.html = decode(value);
+            job.done.countDown();
+        });
+    }
+
+    private void closeBoard(BoardJob job) {
+        job.closed = true;
+        if (job.view == null) return;
+        job.view.stopLoading();
+        job.view.destroy();
+        job.view = null;
+    }
+
+    /** evaluateJavascript hands back a JSON value; the board HTML is a JSON string. */
+    private static String decode(String json) {
+        if (json == null || "null".equals(json)) return "";
+        try {
+            Object v = new JSONArray("[" + json + "]").get(0);
+            return v instanceof String ? (String) v : "";
+        } catch (JSONException e) {
+            return "";
         }
     }
 
