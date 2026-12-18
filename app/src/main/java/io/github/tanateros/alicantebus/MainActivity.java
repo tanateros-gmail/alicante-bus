@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -16,16 +17,21 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * Shows the bundled page (assets/index.html) in a WebView under a fake https
  * origin, so the page gets a secure context: geolocation and IndexedDB work.
- * The timetable archives are fetched natively, which avoids browser CORS limits.
+ * The timetable archives and the stop arrival boards (qr.vectalia.es) are fetched
+ * natively, from the phone itself, which avoids browser CORS limits.
  */
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
@@ -33,6 +39,7 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://" + HOST + "/index.html";
     private static final String CITY_FEED = "https://files.mobilitydatabase.org/mdb-2822/latest.zip";
     private static final String INTER_FEED = "https://files.mobilitydatabase.org/mdb-1870/latest.zip";
+    private static final String BOARD = "https://" + BOARD_HOST + "/Alicante/consulta.aspx?p=";
     private static final int REQ_LOCATION = 1;
 
     /** Closes the topmost panel of the page; returns true if something was closed. */
@@ -43,6 +50,7 @@ public class MainActivity extends Activity {
             + "return false})()";
 
     private WebView web;
+    private String userAgent;
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
 
@@ -58,6 +66,7 @@ public class MainActivity extends Activity {
         s.setGeolocationEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        userAgent = s.getUserAgentString();
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         web.loadUrl(HOME);
@@ -149,6 +158,7 @@ public class MainActivity extends Activity {
             try {
                 if ("/gtfs.zip".equals(path)) return remote(CITY_FEED);
                 if ("/gtfs-inter.zip".equals(path)) return remote(INTER_FEED);
+                if ("/live".equals(path)) return board(u.getQueryParameter("p"));
                 boolean text = path.endsWith(".html") || path.endsWith(".js") || path.endsWith(".css") || path.endsWith(".json");
                 return new WebResourceResponse(mime(path), text ? "utf-8" : null, getAssets().open(path.substring(1)));
             } catch (IOException e) {
@@ -181,6 +191,70 @@ public class MainActivity extends Activity {
         Map<String, String> headers = new HashMap<>();
         headers.put("Cache-Control", "no-store");
         return new WebResourceResponse("application/zip", null, 200, "OK", headers, c.getInputStream());
+    }
+
+    /**
+     * Reads the arrivals page of one stop, the same page its QR code opens, as the
+     * phone's own browser would: same user agent, same cookies. The page script
+     * parses it. Network errors come back as 504, so the page can tell them apart.
+     */
+    private WebResourceResponse board(String stop) {
+        if (stop == null || !stop.matches("\\d{1,6}")) return fail(400, "Bad Request");
+        String url = BOARD + stop;
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(15000);
+            c.setInstanceFollowRedirects(true);
+            c.setUseCaches(false);
+            if (userAgent != null) c.setRequestProperty("User-Agent", userAgent);
+            c.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+            c.setRequestProperty("Accept-Language", "es-ES,es;q=0.9,en;q=0.6");
+            CookieManager jar = CookieManager.getInstance();
+            String cookies = jar.getCookie(url);
+            if (cookies != null && !cookies.isEmpty()) c.setRequestProperty("Cookie", cookies);
+            int code = c.getResponseCode();
+            for (Map.Entry<String, List<String>> h : c.getHeaderFields().entrySet()) {
+                if (h.getKey() == null || !"set-cookie".equalsIgnoreCase(h.getKey())) continue;
+                for (String v : h.getValue()) jar.setCookie(url, v);
+            }
+            jar.flush();
+            if (code < 200 || (code >= 300 && code < 400) || code > 599) code = 502;
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            byte[] body = in == null ? new byte[0] : readAll(in, 3_000_000);
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Cache-Control", "no-store");
+            return new WebResourceResponse("text/html", charset(c.getContentType()), code,
+                    code == 200 ? "OK" : "Upstream " + code, headers, new ByteArrayInputStream(body));
+        } catch (IOException e) {
+            return fail(504, "Gateway Timeout");
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private static String charset(String contentType) {
+        if (contentType != null) {
+            for (String part : contentType.split(";")) {
+                String t = part.trim();
+                if (t.toLowerCase(Locale.ROOT).startsWith("charset=")) return t.substring(8).replace("\"", "").trim();
+            }
+        }
+        return "utf-8";
+    }
+
+    private static byte[] readAll(InputStream in, int limit) throws IOException {
+        try (InputStream s = in) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = s.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                if (out.size() > limit) break;
+            }
+            return out.toByteArray();
+        }
     }
 
     private static WebResourceResponse fail(int code, String reason) {

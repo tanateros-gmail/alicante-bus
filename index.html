@@ -119,6 +119,22 @@ header>*{pointer-events:auto}
 .live{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-top:1px solid var(--line);font-weight:800;color:var(--link);text-decoration:none}
 .live svg{width:18px;height:18px}
 #liveBox{margin:10px 0}
+.lvbar{display:flex;align-items:center;gap:10px;margin:8px 2px 0;font-size:13px;color:var(--mut);min-height:40px}
+.lvbar .t{flex:1;min-width:0}
+.lvbar .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#1aa251;margin-right:6px;vertical-align:1px}
+.lvbar .dot.off{background:var(--mut)}
+.lvbar button{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:none;border-radius:12px;min-height:40px;padding:0 14px;font-weight:700;font-size:14px;cursor:pointer}
+.lvbar button svg{width:16px;height:16px}
+.lvbar.busy button svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lvmsg{margin:0;padding:10px 12px;border-top:1px solid var(--line);font-size:14px}
+.lvfail{border:1.5px solid var(--line);border-radius:16px;padding:12px 14px;margin:10px 0 0}
+.lvfail p{margin:0}
+.lvfail p+p{margin-top:6px;font-size:14px;color:var(--mut)}
+details.raw{margin:8px 0 0;font-size:13px}
+details.raw summary{cursor:pointer;color:var(--mut)}
+details.raw textarea{width:100%;margin-top:6px;font:12px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:10px;padding:8px;background:none;resize:vertical}
+span.chip{cursor:default}
 .big{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:68px;padding:10px 18px;border-radius:16px;margin:8px 0;font-weight:800;font-size:21px;line-height:1.2;text-decoration:none;color:#fff}
 .big.a{background:var(--acc)}.big.b{background:var(--acc2)}
 .big small{display:block;font-size:13px;font-weight:600;opacity:.92}
@@ -141,9 +157,9 @@ header>*{pointer-events:auto}
     <button class="fav" id="sFav" aria-label="В избранное"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/></svg></button>
     <button id="sClose" aria-label="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
-  <div id="liveBox" hidden></div>
   <div id="sBody"></div>
-  <p class="note" id="sNote">Минуты — по официальному расписанию. Реальное «через сколько» показывает онлайн-табло: та же страница, что открывается с QR-кода на остановке.</p>
+  <div id="liveBox" hidden></div>
+  <p class="note" id="sNote">Время берётся с онлайн-табло Vectalia, той же страницы, что открывается по QR-коду на остановке, и обновляется раз в минуту, пока карточка открыта.</p>
 </section>
 
 <style>
@@ -177,7 +193,7 @@ header>*{pointer-events:auto}
     <p id="finfo" class="mut"></p>
     <button class="btn ghost" id="suClose" hidden>К карте</button>
     <p class="apk"><a class="btn ghost" href="https://github.com/tanateros-gmail/alicante-bus/releases/latest/download/alicante-bus.apk" target="_blank" rel="noopener">Скачать приложение для Android (APK)</a></p>
-    <p class="fine mut">Карта © участники OpenStreetMap (ODbL). Городские линии: данные Vectalia из Национальной точки доступа, Powered by <a href="https://www.transportes.gob.es/" target="_blank" rel="noopener">MITRAMS</a>, обработаны. Пригородные линии: Generalitat Valenciana, CC BY, обработаны. Номера части пригородных остановок: OpenStreetMap. Приложение неофициальное и не связано с Vectalia, TAM и перечисленными источниками.</p>
+    <p class="fine mut">Карта © участники OpenStreetMap (ODbL). Городские линии: данные Vectalia из Национальной точки доступа, Powered by <a href="https://www.transportes.gob.es/" target="_blank" rel="noopener">MITRAMS</a>, обработаны. Пригородные линии: Generalitat Valenciana, CC BY, обработаны. Номера части пригородных остановок: OpenStreetMap. Время прибытия: онлайн-табло Vectalia (qr.vectalia.es). Приложение неофициальное и не связано с Vectalia, TAM и перечисленными источниками.</p>
   </div>
 </section>
 
@@ -430,9 +446,9 @@ function use(m,fitIt){
   let a=9,b=9,c=-9,d=-9;for(const s of stops){if(s.x<a)a=s.x;if(s.y<b)b=s.y;if(s.x>c)c=s.x;if(s.y>d)d=s.y}bounds=stops.length?[a,b,c,d]:null;
   selI=oppI=-1;hl=-1;$('hlb').hidden=true;
   if(keep){const i=stops.findIndex(s=>s.key===keep);if(i>=0){selI=i;oppI=stops[i].opp}}
-  feedInfo();linesBar();
+  feedInfo();linesBar();indexLines();
   if(fitIt)fit(bounds);
-  renderSheet();renderLive();req();
+  renderSheet();renderLive();liveSync();req();
 }
 function linesBar(){
   const ix=routes.map((r,i)=>i).sort((a,b)=>(routes[b].main-routes[a].main)||natural(routes[a].n,routes[b].n));
@@ -595,28 +611,143 @@ function tap(x,y){
   if(b>=0)select(b);else if(selI>=0||nearMode){nearMode=false;select(-1)}
 }
 
-/* ---------- schedule & sheet ---------- */
-const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
-function active(d){const y=ymd(d),w=(d.getDay()+6)%7;return M.svc.map(s=>{let on=s.d[w]==='1'&&y>=s.a&&y<=s.b;if(s.add.includes(y))on=true;if(s.rem.includes(y))on=false;return on})}
-const hhmm=t=>{t=((t%1440)+1440)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
-function rowsFor(i){
-  const now=new Date(),m=now.getHours()*60+now.getMinutes(),td=active(now),yd=active(addDays(now,-1)),tm=active(addDays(now,1));
+/* ---------- live arrivals from the stop board (qr.vectalia.es) ---------- */
+const IN_APP=location.hostname==='appassets.androidplatform.net';
+const APK='https://github.com/tanateros-gmail/alicante-bus/releases/latest/download/alicante-bus.apk';
+const LIVE_EVERY=60;
+const REFRESH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>';
+const lineKey=x=>String(x).toUpperCase().replace(/^L[IÍ]N(?:EA)?\.?\s*/,'').replace(/\s+/g,'').replace(/^0+(?=\d)/,'');
+let lineIx=new Map();
+function indexLines(){lineIx=new Map();routes.forEach((r,i)=>{const k=lineKey(r.n);if(!lineIx.has(k)||(routes[lineIx.get(k)].src&&!r.src))lineIx.set(k,i)})}
+const LABEL=/^(?:l[ií]neas?|destinos?|direcci[oó]n|sentido|trayecto|tiempos?(?: de (?:llegada|espera))?|minutos?|llegadas?|pr[oó]ximos?|siguientes?|parada|bus|autob[uú]s)\s*:?$/i;
+function lineOf(c){c=String(c).trim();if(!c||c.length>9||LABEL.test(c))return null;const k=lineKey(c);
+  if(lineIx.has(k))return k;return/^[A-Z]{0,2}-?\d{1,3}[A-Z]{0,2}$/.test(k)?k:null}
+function tParse(c){
+  c=String(c).trim().toLowerCase().replace(/\s+/g,' ').replace(/^(?:pr[oó]x(?:imo)?|sig(?:uiente)?|tiempo|llegada|espera)\s*[:.]?\s*/,'');let m;
+  if(m=c.match(/^(?:\+|>|m[aá]s de)\s*(\d{1,3})\s*(?:min(?:uto)?s?\.?|m[ií]n\.?|'|′)?$/))return{m:+m[1],gt:true};
+  if(m=c.match(/^(?:aprox\.?|~|en)?\s*(\d{1,3})\s*(?:min(?:uto)?s?\.?|m[ií]n\.?|'|′|m)$/))return{m:+m[1]};
+  if(/^(?:en (?:la )?parada|llegando|llega|inminente|ahora|ya|parado|<<|>>|<|>|\*{1,3})$/.test(c))return{m:0};
+  if(m=c.match(/^(?:a las\s*)?([01]?\d|2[0-3])[:h.]([0-5]\d)(?:\s*h)?$/)){const n=new Date();let d=(+m[1]*60+ +m[2])-(n.getHours()*60+n.getMinutes());if(d<-720)d+=1440;if(d<-3)return null;return{m:Math.max(0,d),at:m[1].padStart(2,'0')+':'+m[2]}}
+  return null}
+function chunksOf(root){
+  const out=[];
+  const walk=n=>{if(n.nodeType===3){for(const t of n.data.split(/\n+/)){const v=t.replace(/\s+/g,' ').trim();if(v)out.push(v)}return}
+    if(n.nodeType!==1)return;if(n.tagName==='IMG'){const v=(n.getAttribute('alt')||n.getAttribute('title')||'').trim();if(v)out.push(v);return}
+    for(const k of n.childNodes)walk(k)};
+  if(root)walk(root);
+  for(let i=0;i<out.length-1;i++)if(/^\d{1,3}$/.test(out[i])&&/^(?:min(?:uto)?s?|m[ií]n)\.?$|^'$/i.test(out[i+1])){out[i]+=' min';out.splice(i+1,1)}
+  return out}
+const cellText=c=>chunksOf(c).join(' ').trim();
+function scanTables(doc){
+  const rows=[];
+  for(const tb of doc.querySelectorAll('table')){
+    const trs=[...tb.querySelectorAll('tr')].filter(tr=>tr.closest('table')===tb);let hdr=-1,cl=-1,cd=-1,ct=[];
+    for(let r=0;r<Math.min(trs.length,4)&&hdr<0;r++){cl=-1;cd=-1;ct=[];
+      [...trs[r].children].map(c=>cellText(c).toLowerCase()).forEach((c,k)=>{if(cl<0&&/l[ií]nea|^line/.test(c))cl=k;else if(cd<0&&/destino|direcci|sentido|trayecto|recorrido/.test(c))cd=k;else if(/tiempo|minut|llegada|pr[oó]xim|siguient|espera|^min/.test(c))ct.push(k)});
+      if(cl>=0&&ct.length)hdr=r}
+    if(hdr<0)continue;
+    for(const tr of trs.slice(hdr+1)){const cells=[...tr.children];if(cells.length<=Math.max(cl,...ct))continue;
+      const line=cellText(cells[cl]);if(!lineOf(line))continue;
+      const ts=ct.map(k=>{const v=cellText(cells[k]);return tParse(v)||(/^\d{1,3}$/.test(v)?{m:+v}:null)}).filter(Boolean);if(!ts.length)continue;
+      rows.push({line,dest:cd>=0?cellText(cells[cd]):'',t:ts})}
+  }
+  return rows}
+const SPLIT=/^(?:l[ií]nea\s*)?(\S{1,6}?)\s*(?:[-–:·→>]\s*|\s+)(.+)$/i;
+function scanChunks(ch){
+  const rows=[];let used=-1;
+  for(let i=0;i<ch.length;i++){
+    if(i<=used)continue;const t=tParse(ch[i]);
+    if(!t){const m=ch[i].match(/^(.+?)\s*[-–:·]?\s+((?:\+|>)?\d{1,3}\s*(?:min(?:uto)?s?\.?|m[ií]n\.?|'))$/i),lm=m&&m[1].match(SPLIT);
+      if(lm&&lineOf(lm[1])){rows.push({line:lm[1],dest:lm[2],t:[tParse(m[2])]});used=i}continue}
+    let j=i;const ts=[t];while(j+1<ch.length){const u=tParse(ch[j+1]);if(!u)break;ts.push(u);j++}
+    let li=-1;for(let k=i-1;k>used&&k>=i-6;k--)if(lineOf(ch[k])){li=k;break}
+    if(li>=0)rows.push({line:ch[li],dest:ch.slice(li+1,i).filter(x=>!LABEL.test(x)).join(' '),t:ts});
+    else if(i-1>used){const lm=ch[i-1].match(SPLIT);if(lm&&lineOf(lm[1]))rows.push({line:lm[1],dest:lm[2],t:ts})}
+    used=j}
+  return rows}
+const NOSVC=/no hay (?:servicio|autobuses|buses|veh[ií]culos|informaci[oó]n|previsi[oó]n|llegadas|estimaci|datos)|sin (?:servicio|informaci[oó]n|datos|previsi[oó]n|estimaci|llegadas)|fuera de servicio|no (?:existen|hay) (?:pr[oó]ximas|llegadas)/i;
+function parseBoard(html){
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  doc.querySelectorAll('script,style,noscript,template,select,option,textarea,iframe,svg,head').forEach(e=>e.remove());
+  const ch=chunksOf(doc.body);let rows=scanTables(doc);if(!rows.length)rows=scanChunks(ch);
   const by=new Map();
-  for(const g of DEP[i]){const[r,d,h,s]=g,key=r+'|'+d+'|'+h;let o=by.get(key);if(!o)by.set(key,o={r,d,h,nx:[],tmr:1e9,term:true});
-    if(s<0)continue;o.term=false;let t=0;
-    for(let j=4;j<g.length;j++){t+=g[j];if(td[s]&&t>=m)o.nx.push(t);if(yd[s]&&t>=1440&&t-1440>=m)o.nx.push(t-1440);if(tm[s]&&t<o.tmr)o.tmr=t}}
-  const out=[...by.values()];for(const o of out){o.nx.sort((a,b)=>a-b);o.nx=o.nx.slice(0,4)}
-  out.sort((a,b)=>(a.nx[0]??1e9)-(b.nx[0]??1e9)||(a.term-b.term)||natural(routes[a.r].n,routes[b.r].n));
-  return{out,m};
+  for(const r of rows){const k=lineKey(r.line)+'|'+norm(r.dest);const o=by.get(k);if(o)o.t.push(...r.t);else by.set(k,{line:r.line.replace(/^l[ií]nea\s*/i,''),dest:r.dest.replace(/^[-–:·→>\s]+/,''),t:r.t.slice()})}
+  const out=[...by.values()];for(const o of out)o.t.sort((a,b)=>a.m-b.m);out.sort((a,b)=>a.t[0].m-b.t[0].m||natural(a.line,b.line));
+  const text=ch.join('\n').slice(0,4000);
+  if(out.length)return{ok:true,rows:out,text};
+  if(NOSVC.test(text))return{ok:true,rows:[],text};
+  return{ok:false,kind:'parse',text}}
+async function boardGet(p,signal){
+  const url=IN_APP?'/live?p='+encodeURIComponent(p)+'&t='+Date.now():LIVE+encodeURIComponent(p);
+  const ctl=new AbortController(),stop=()=>ctl.abort();signal.addEventListener('abort',stop);const to=setTimeout(stop,20000);
+  try{
+    let r;try{r=await fetch(url,{signal:ctl.signal,cache:'no-store',credentials:IN_APP?'same-origin':'omit',referrerPolicy:'no-referrer'})}
+    catch(e){if(signal.aborted)throw e;return{ok:false,kind:ctl.signal.aborted?'slow':IN_APP||!navigator.onLine?'net':'cors'}}
+    if(r.status===504)return{ok:false,kind:'net'};
+    const html=await r.text();
+    if(r.status===403||/<title>\s*Access Denied/i.test(html))return{ok:false,kind:'denied'};
+    if(!r.ok)return{ok:false,kind:'http',code:r.status};
+    return parseBoard(html);
+  }finally{clearTimeout(to);signal.removeEventListener('abort',stop)}
 }
+const lv={ps:[],res:new Map(),busy:false,at:0,next:0,ctl:null};
+const liveTargets=()=>$('sheet').hidden?[]:[selI,oppI].filter(i=>i>=0&&stops[i]&&stops[i].p&&stops[i].src!==2).map(i=>stops[i].p);
+function liveSync(){
+  const ps=liveTargets();if(ps.join('|')===lv.ps.join('|'))return;
+  if(lv.ctl)lv.ctl.abort();lv.ctl=null;lv.ps=ps;lv.res=new Map();lv.busy=false;lv.next=0;
+  if(ps.length)liveLoad();
+}
+async function liveLoad(){
+  if(!lv.ps.length)return;if(lv.ctl)lv.ctl.abort();
+  const ctl=lv.ctl=new AbortController(),ps=lv.ps.slice();lv.busy=true;liveBar();
+  const got=await Promise.all(ps.map(p=>boardGet(p,ctl.signal).catch(e=>e&&e.name==='AbortError'?null:{ok:false,kind:'net'})));
+  if(ctl!==lv.ctl||ctl.signal.aborted)return;
+  lv.busy=false;lv.at=Date.now();ps.forEach((p,j)=>{if(got[j])lv.res.set(p,got[j])});
+  lv.next=got.some(g=>g&&g.kind==='cors')?0:Date.now()+LIVE_EVERY*1000;
+  renderSheet();
+}
+const clock=d=>new Date(d).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+function liveBar(){
+  const bar=$('lvBar');if(!bar)return;const res=lv.ps.map(p=>lv.res.get(p)).filter(Boolean),okN=res.filter(r=>r.ok).length;
+  const left=lv.next?Math.max(0,Math.ceil((lv.next-Date.now())/1000)):0;let t;
+  if(lv.busy)t='Обновляю табло…';
+  else if(!res.length)t='';
+  else if(okN)t=`<span class="dot"></span>Онлайн · обновлено ${clock(lv.at)}`+(lv.next?` · снова через ${left} с`:'');
+  else t=`<span class="dot off"></span>`+(lv.next?`Повторю через ${left} с`:'Табло недоступно');
+  bar.classList.toggle('busy',lv.busy);bar.querySelector('.t').innerHTML=t;
+}
+setInterval(()=>{if(document.hidden||$('sheet').hidden||!lv.ps.length)return;if(lv.next&&!lv.busy&&Date.now()>=lv.next)liveLoad();else liveBar()},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&lv.ps.length&&lv.next&&!lv.busy&&Date.now()>=lv.next)liveLoad()});
+const tLabel=t=>!t?'':t.m<=0?'сейчас':t.gt?'>'+t.m+' мин':t.m>=60&&t.at?t.at:t.m+' мин';
+function failText(r){
+  const why={cors:'Сайт не может прочитать табло Vectalia: браузер не даёт странице читать чужой сайт, если тот этого не разрешил.',
+    net:'Нет связи с табло Vectalia.',slow:'Табло Vectalia не ответило за 20 секунд.',denied:'Табло Vectalia отказало в доступе.',
+    http:'Табло Vectalia ответило ошибкой '+(r.code||'')+'.',parse:'Табло ответило, но время в его ответе не удалось разобрать.'}[r.kind]||'Не удалось получить время с табло.';
+  return why}
+function liveRows(i){
+  const s=stops[i];
+  if(!s.p||s.src===2)return'<p class="lvmsg mut">Номер QR-табло этой остановки неизвестен: её нет в данных Vectalia и OpenStreetMap.</p>';
+  const r=lv.res.get(s.p);
+  if(!r)return`<p class="lvmsg mut">${lv.busy?'Загружаю табло…':'Нет данных'}</p>`;
+  if(!r.ok)return`<p class="lvmsg">${esc(failText(r))}</p>`+rawBox(r);
+  if(!r.rows.length)return'<p class="lvmsg mut">Табло: ближайших автобусов нет.</p>';
+  return r.rows.map(o=>{const ri=lineIx.has(lineKey(o.line))?lineIx.get(lineKey(o.line)):-1,R=ri>=0?routes[ri]:null;
+    const chip=R?`<button class="chip${hl===ri?' hl':''}" data-r="${ri}" style="background:${R.c};color:${R.tc}" aria-label="Показать линию ${esc(o.line)} на карте">${esc(o.line)}</button>`:`<span class="chip" style="background:var(--ink);color:var(--bg)">${esc(o.line)}</span>`;
+    return`<div class="row">${chip}<span class="hd">${o.dest?'→ '+esc(o.dest):''}</span><b class="nx">${esc(tLabel(o.t[0]))}</b><span class="tt">${esc(o.t.slice(1,3).map(tLabel).join(' · '))}</span></div>`}).join('');
+}
+const rawBox=r=>r.kind==='parse'&&r.text?`<details class="raw"><summary>Что ответило табло (для отладки)</summary><textarea readonly rows="8">${esc(r.text)}</textarea></details>`:'';
 function card(i,label,cls){
-  const s=stops[i],{out,m}=rowsFor(i);
-  const rows=out.map(o=>{const R=routes[o.r];let nx='',tt='';
-    if(o.nx.length){const dm=o.nx[0]-m;nx=dm<=0?'сейчас':dm<60?dm+' мин':hhmm(o.nx[0]);tt=o.nx.slice(0,3).map(hhmm).join(' · ')}
-    else tt=feedOld(R.src)?'расписание этого фида устарело — обнови архив':o.term?'конечная — посадки нет':o.tmr<1e9?'сегодня всё · завтра с '+hhmm(o.tmr):'сегодня не ходит';
-    return`<div class="row${o.nx.length?'':' off'}"><button class="chip${hl===o.r?' hl':''}" data-r="${o.r}" style="background:${R.c};color:${R.tc}" aria-label="Показать линию ${esc(R.n)} на карте">${esc(R.n)}</button><span class="hd">→ ${esc(heads[o.h]??'')}</span><b class="nx">${esc(nx)}</b><span class="tt">${esc(tt)}</span></div>`}).join('');
+  const s=stops[i];
   const dist=cls==='b'&&selI>=0?' · '+Math.round(dM(stops[selI],s))+' м':'';
-  return`<article class="side ${cls}"><div class="sh"><span class="pin" style="--b:${s.b>=0?s.b:0}deg">${s.b>=0?ARROW:DOTI}</span><div><b>${label}${dist}</b><div class="sn">${esc(s.name)}${s.p?' · №'+esc(s.p):''}</div></div>${cls==='b'?`<button class="sw" data-go="${i}">Сюда</button>`:''}</div>${rows}${s.src===2?'<p class="note" style="margin:0;padding:0 12px 10px">Номер QR-табло этой остановки неизвестен: её нет в данных Vectalia и OpenStreetMap.</p>':''}</article>`;
+  return`<article class="side ${cls}"><div class="sh"><span class="pin" style="--b:${s.b>=0?s.b:0}deg">${s.b>=0?ARROW:DOTI}</span><div><b>${label}${dist}</b><div class="sn">${esc(s.name)}${s.p?' · №'+esc(s.p):''}</div></div>${cls==='b'?`<button class="sw" data-go="${i}">Сюда</button>`:''}</div>${liveRows(i)}</article>`;
+}
+function liveBody(){
+  const s=stops[selI],ids=[selI,oppI].filter(i=>i>=0),res=lv.ps.map(p=>lv.res.get(p));
+  const bar=lv.ps.length?`<div class="lvbar${lv.busy?' busy':''}" id="lvBar"><span class="t"></span><button data-live>${REFRESH}Обновить</button></div>`:'';
+  // every board failed: one message, then only the official board buttons below
+  if(lv.ps.length&&res.every(r=>r&&!r.ok)){const r=res[0];
+    return bar+`<div class="lvfail"><p>${esc(failText(r))}</p><p>Открой официальное табло кнопкой ниже${r.kind==='cors'&&!IN_APP?` или поставь <a href="${APK}" target="_blank" rel="noopener">Android-приложение</a>: в нём время с табло показывается прямо здесь`:''}.</p>${rawBox(r)}</div>`}
+  return bar+card(selI,'Эта сторона','a')+(oppI>=0?card(oppI,s.b>=0&&stops[oppI].b>=0?'Через дорогу':'Рядом, скорее всего через дорогу','b'):'');
 }
 const distM=(s)=>{const dx=(s.lon-me.lon)*Math.cos(me.lat*Math.PI/180)*KX,dy=(s.lat-me.lat)*KY;return Math.hypot(dx,dy)};
 const fmtM=d=>d<1000?Math.round(d/5)*5+' м':(d/1000).toFixed(1).replace('.',',')+' км';
@@ -631,22 +762,21 @@ function renderSheet(){
     $('sBody').innerHTML=list.map(([d,i])=>{const s=stops[i];return`<button class="near" data-go="${i}"><span class="pin" style="--b:${s.b>=0?s.b:0}deg">${s.b>=0?ARROW:DOTI}</span><span class="t"><b>${esc(s.name)}</b><span>№${esc(s.p)}${s.b>=0?' · '+DIRS[Math.round(s.b/45)%8]:''}</span><br>${lineChips(s)}</span><span class="d">${fmtM(d)}</span></button>`}).join('')+(list.length&&list[0][0]>3000?'<p class="note">Ближайшая остановка далеко — похоже, ты не в Аликанте.</p>':'');
     return;
   }
-  const s=stops[selI];$('sName').textContent=s.name;$('sNote').hidden=!routes.length;
+  const s=stops[selI];$('sName').textContent=s.name;$('sNote').hidden=!lv.ps.length||lv.ps.every(p=>{const r=lv.res.get(p);return r&&!r.ok});
   $('sFav').classList.toggle('on',favs.has(s.code));$('sFav').setAttribute('aria-label',favs.has(s.code)?'Убрать из избранного':'В избранное');
-  $('sBody').innerHTML=card(selI,'Эта сторона','a')+(oppI>=0?card(oppI,s.b>=0&&stops[oppI].b>=0?'Через дорогу':'Рядом, скорее всего через дорогу','b'):'');
+  $('sBody').innerHTML=liveBody();liveBar();
 }
 function select(i,fly=true){
-  selI=i;oppI=i>=0?stops[i].opp:-1;if(i>=0)nearMode=false;renderSheet();renderLive();
+  selI=i;oppI=i>=0?stops[i].opp:-1;if(i>=0)nearMode=false;renderSheet();renderLive();liveSync();if(lv.ps.length)renderSheet();
   if(i>=0&&fly){const s=stops[i],o=oppI>=0?stops[oppI]:s;flyTo((s.x+o.x)/2,(s.y+o.y)/2,Math.max(cam.z,17.5))}
   req();
 }
 $('sClose').onclick=()=>{nearMode=false;select(-1)};
-$('sBody').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c){setHl(hl===+c.dataset.r?-1:+c.dataset.r);renderSheet();return}
+$('sBody').addEventListener('click',e=>{if(e.target.closest('[data-live]')){liveLoad();return}
+  const c=e.target.closest('button.chip');if(c){setHl(hl===+c.dataset.r?-1:+c.dataset.r);renderSheet();return}
   const g=e.target.closest('[data-go]');if(g)select(+g.dataset.go)});
 $('lines').addEventListener('click',e=>{const b=e.target.closest('.lc');if(!b)return;setHl(hl===+b.dataset.r?-1:+b.dataset.r)});
 $('sFav').onclick=()=>{if(selI<0)return;const c=stops[selI].code;favs.has(c)?favs.delete(c):favs.add(c);saveFavs();renderSheet()};
-setInterval(()=>{if(!document.hidden&&!$('sheet').hidden)renderSheet()},30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('sheet').hidden)renderSheet()});
 function setHl(r){
   hl=r;const b=$('hlb');
   if(r<0)b.hidden=true;else{const R=routes[r];b.hidden=false;b.innerHTML=`<span class="mini" style="background:${R.c};color:${R.tc}">${esc(R.n)}</span><span>${esc(R.l||'Линия '+R.n)}</span><button aria-label="Сбросить линию"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
