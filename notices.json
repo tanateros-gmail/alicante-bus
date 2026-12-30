@@ -1,0 +1,82 @@
+{
+  "updated": "2026-12-30",
+  "notices": [
+    {
+      "id": "2026-sansilvestre",
+      "from": "2026-12-30",
+      "to": "2026-12-30",
+      "title": "30 декабря: забег San Silvestre, маршруты в центре изменены",
+      "text": "С 14:00 и до конца забега в объезд идут линии 1, 2, 3, 5, 6, 8, 9, 10, 12, 13, 22, 27 и рождественский автобус. С 19:15 и до конца забега в объезд идут линии 21, 23, 24 и C-6.",
+      "lines": ["01", "02", "03", "05", "06", "08", "09", "10", "12", "13", "22", "27", "21", "23", "24", "C6"],
+      "url": "https://www.alicante.es/es/noticias/modificacion-recorridos-autobus-motivo-carrera-san-silvestre-2",
+      "src": "Ayuntamiento de Alicante"
+    },
+    {
+      "id": "2026-nochevieja-horario",
+      "from": "2026-12-31",
+      "to": "2026-12-31",
+      "all": true,
+      "title": "31 декабря: последние автобусы в 21:00",
+      "text": "Последние отправления со всех конечных будут в 21:00. Ночные линии 3N, 13N, 22N, 21N, 23N и 24N не ходят. C-6: последний рейс из аэропорта в 21:30, ночных рейсов нет, движение возобновится 1 января в 05:20 от Plaza del Mar.",
+      "lines": ["03N", "13N", "22N", "21N", "23N", "24N", "C6"],
+      "url": "https://www.alicante.es/es/noticias/modificacion-horarios-autobus-nochebuena-y-nochevieja",
+      "src": "Ayuntamiento de Alicante"
+    },
+    {
+      "id": "2026-nochevieja-rambla",
+      "from": "2026-12-31",
+      "to": "2027-01-01",
+      "title": "С 06:00 31 декабря до 06:00 1 января: Rambla перекрыта",
+      "text": "Из-за новогоднего праздника закрыта Rambla de Méndez Núñez. Линии 2, 5, 8, 10, 12, 13, 21 и 22 идут в объезд. Схему объезда смотри в объявлениях Vectalia.",
+      "lines": ["02", "05", "08", "10", "12", "13", "21", "22"],
+      "url": "https://www.alicante.es/es/noticias/modificacion-recorridos-autobus-motivo-fiesta-nochevieja",
+      "src": "Ayuntamiento de Alicante"
+    },
+    {
+      "id": "2026-tram-nochevieja",
+      "from": "2026-12-31",
+      "to": "2027-01-01",
+      "tram": true,
+      "title": "Новогодняя ночь: трамваи L1–L4 ходят примерно до 2:30",
+      "text": "L2: от Luceros к Sant Vicent каждые 30 минут с 23:54 до 01:54, обратно до 02:24. L4: от Luceros с 22:59 до 01:59, от Plaza La Coruña с 23:30 до 02:30, каждые 30 минут. L3: к El Campello до 03:19, к Luceros до 02:40. L1: из Luceros в Benidorm в 00:19, из Benidorm в Luceros в 01:50. Для L5 ночных рейсов не объявлено.",
+      "lines": ["L1", "L2", "L3", "L4"],
+      "url": "https://alicantealdia.es/el-tram-de-alicante-circulara-en-las-lineas-1-2-3-y-4-antes-y-despues-de-las-campanadas-de-nochevieja-hasta-las-230-de-la-madrugada",
+      "src": "Alicante Al Día, по сообщению FGV"
+    },
+    {
+      "id": "2027-carteras",
+      "from": "2027-01-04",
+      "to": "2027-01-04",
+      "title": "4 января с 16:00: Cabalgata de Carteras, маршруты в центре изменены",
+      "text": "В объезд идут линии 1, 2, 3, 5, 6, 8, 9, 10, 12, 13 и 22.",
+      "lines": ["01", "02", "03", "05", "06", "08", "09", "10", "12", "13", "22"],
+      "url": "https://www.alicante.es/es/noticias/modificacion-recorridos-autobus-motivo-cabalgata-carteras-y-reyes-magos",
+      "src": "Ayuntamiento de Alicante"
+    },
+    {
+      "id": "2027-reyes",
+      "from": "2027-01-05",
+      "to": "2027-01-05",
+      "title": "5 января: Cabalgata de Reyes, маршруты в центре изменены",
+      "text": "Шествие начинается в 19:00 на Avenida de la Estación и идёт через Luceros, Alfonso el Sabio и Rambla к Plaza del Ayuntamiento. В объезд идут линии 1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 13, 21, 22, 23, 24, 27, C-6 и рождественский автобус. Время начала объезда мэрия не указала: смотри объявления Vectalia.",
+      "lines": ["01", "02", "03", "04", "05", "06", "08", "09", "10", "12", "13", "21", "22", "23", "24", "27", "C6"],
+      "url": "https://www.alicante.es/es/noticias/modificacion-recorridos-autobus-motivo-cabalgata-carteras-y-reyes-magos",
+      "src": "Ayuntamiento de Alicante"
+    },
+    {
+      "id": "2026-navidad",
+      "from": "2026-12-18",
+      "to": "2027-01-06",
+      "title": "До 6 января: объезд Plaza del Ayuntamiento, школьные линии не ходят",
+      "text": "Линии 2, 12 и 22 идут в объезд Plaza del Ayuntamiento, линия 21 до 7 января. Линии 36, 38 и 39 не работают на школьных каникулах. По центру ходит бесплатный рождественский автобус: каждый день с 9:00 до 22:30, семь остановок.",
+      "lines": ["02", "12", "22", "21", "36", "38", "39"],
+      "url": "https://alicante.vectalia.es/alertas/",
+      "src": "Vectalia"
+    }
+  ],
+  "links": [
+    { "t": "Все объявления Vectalia", "u": "https://alicante.vectalia.es/alertas/" },
+    { "t": "Объявления TRAM", "u": "https://www.tramalacant.es/ca/avisos-incidencies/" },
+    { "t": "Программа Рождества в Аликанте", "u": "https://www.alicante.es/es/noticias/programa-navidad-2026-2027" }
+  ]
+}

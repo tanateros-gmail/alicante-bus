@@ -20,7 +20,12 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -28,6 +33,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -36,22 +43,34 @@ import org.json.JSONException;
  * Shows the bundled page (assets/index.html) in a WebView under a fake https
  * origin, so the page gets a secure context: geolocation and IndexedDB work.
  * The timetable archives are fetched natively, which avoids browser CORS limits.
+ * The page comes from assets/index.html, or from a newer copy that the app has
+ * downloaded from the site: this is how page updates reach the phone without a
+ * new APK.
+ *
  * A stop's arrival board (qr.vectalia.es) fills in its times with its own script,
  * so it is opened in a hidden WebView, like a browser tab nobody looks at, and the
  * page gets the board's HTML once the times are on it.
  */
 public class MainActivity extends Activity {
+    /** Version of this native shell. The page reads it from the user agent and offers a new APK when the site knows a higher one. */
+    static final int SHELL = 2;
     static final String HOST = "appassets.androidplatform.net";
     static final String BOARD_HOST = "qr.vectalia.es";
     private static final String HOME = "https://" + HOST + "/index.html";
     private static final String CITY_FEED = "https://files.mobilitydatabase.org/mdb-2822/latest.zip";
     private static final String INTER_FEED = "https://files.mobilitydatabase.org/mdb-1870/latest.zip";
+    private static final String TRAM_FEED = "https://files.mobilitydatabase.org/mdb-1039/latest.zip";
+    /** The site: newer copies of the page and the notices come from here. */
+    private static final String SITE = "https://alicante-bus.vercel.app";
+    private static final Pattern BUILD = Pattern.compile("<meta name=\"abus-build\" content=\"(\\d+)\"");
+    private static final long REFRESH_EVERY_MS = 3 * 3600_000L;
     private static final String BOARD = "https://" + BOARD_HOST + "/Alicante/consulta.aspx?p=";
     private static final int REQ_LOCATION = 1;
 
     /** Closes the topmost panel of the page; returns true if something was closed. */
     private static final String BACK_JS = "(function(){var q=function(i){return document.getElementById(i)};"
             + "var r=q('res');if(r&&!r.hidden){r.hidden=true;return true}"
+            + "var n=q('nt');if(n&&!n.hidden){n.hidden=true;return true}"
             + "var u=q('setup');if(u&&!u.hidden){u.hidden=true;return true}"
             + "var s=q('sheet');if(s&&!s.hidden){q('sClose').click();return true}"
             + "return false})()";
@@ -71,6 +90,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private String geoOrigin;
     private GeolocationPermissions.Callback geoCallback;
+    private volatile boolean alive = true;
+    private long lastRefresh;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -84,6 +105,7 @@ public class MainActivity extends Activity {
         s.setGeolocationEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        s.setUserAgentString(s.getUserAgentString() + " AlicanteBus/" + SHELL);
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         web.loadUrl(HOME);
@@ -93,6 +115,11 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        long now = System.currentTimeMillis();
+        if (now - lastRefresh > REFRESH_EVERY_MS) {
+            lastRefresh = now;
+            refreshPage();
+        }
     }
 
     @Override
@@ -103,6 +130,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        alive = false;
         web.destroy();
         super.onDestroy();
     }
@@ -127,6 +155,77 @@ public class MainActivity extends Activity {
     private boolean hasLocation() {
         return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                 || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /* ---------- page updates ---------- */
+
+    private File savedPage() {
+        return new File(getFilesDir(), "index.html");
+    }
+
+    /** Build stamp of a page: the number in its abus-build meta tag, 0 if there is none. Closes the stream. */
+    private static long buildOf(InputStream in) {
+        try (InputStream s = in) {
+            byte[] head = new byte[4096];
+            int n = 0, r;
+            while (n < head.length && (r = s.read(head, n, head.length - n)) > 0) n += r;
+            Matcher m = BUILD.matcher(new String(head, 0, n, StandardCharsets.UTF_8));
+            return m.find() ? Long.parseLong(m.group(1)) : 0;
+        } catch (IOException | NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** The newest page on the phone: the downloaded copy if it is newer than the one built into the APK. */
+    private InputStream openPage() throws IOException {
+        File saved = savedPage();
+        try {
+            if (saved.isFile() && buildOf(new FileInputStream(saved)) > buildOf(getAssets().open("index.html"))) {
+                return new FileInputStream(saved);
+            }
+        } catch (IOException ignored) {
+            // fall back to the built-in page
+        }
+        return getAssets().open("index.html");
+    }
+
+    /** Downloads the page from the site in the background; if it is newer, keeps it and tells the running page. */
+    private void refreshPage() {
+        new Thread(() -> {
+            File part = new File(getFilesDir(), "index.html.part");
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(SITE + "/index.html").openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setRequestProperty("User-Agent", "alicante-bus-android");
+                if (c.getResponseCode() != 200) {
+                    c.disconnect();
+                    return;
+                }
+                long size = 0;
+                try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(part)) {
+                    byte[] buf = new byte[16384];
+                    int r;
+                    while ((r = in.read(buf)) > 0) {
+                        out.write(buf, 0, r);
+                        size += r;
+                        if (size > 5_000_000) return;
+                    }
+                }
+                long fresh = buildOf(new FileInputStream(part));
+                long have = buildOf(getAssets().open("index.html"));
+                if (savedPage().isFile()) have = Math.max(have, buildOf(new FileInputStream(savedPage())));
+                if (size < 20000 || fresh <= have) return;
+                if (!part.renameTo(savedPage())) return;
+                runOnUiThread(() -> {
+                    if (alive) web.evaluateJavascript("window.abusPageUpdated&&window.abusPageUpdated()", null);
+                });
+            } catch (IOException ignored) {
+                // offline or the site is down: keep the page we have
+            } finally {
+                part.delete();
+            }
+        }, "page-refresh").start();
     }
 
     private class Chrome extends WebChromeClient {
@@ -173,8 +272,11 @@ public class MainActivity extends Activity {
             String path = u.getPath();
             if (path == null || path.isEmpty() || "/".equals(path)) path = "/index.html";
             try {
-                if ("/gtfs.zip".equals(path)) return remote(CITY_FEED);
-                if ("/gtfs-inter.zip".equals(path)) return remote(INTER_FEED);
+                if ("/index.html".equals(path)) return new WebResourceResponse("text/html", "utf-8", openPage());
+                if ("/gtfs.zip".equals(path)) return remote(CITY_FEED, "application/zip");
+                if ("/gtfs-inter.zip".equals(path)) return remote(INTER_FEED, "application/zip");
+                if ("/gtfs-tram.zip".equals(path)) return remote(TRAM_FEED, "application/zip");
+                if ("/notices.json".equals(path)) return remote(SITE + "/notices.json", "application/json");
                 if ("/live".equals(path)) return board(u.getQueryParameter("p"));
                 boolean text = path.endsWith(".html") || path.endsWith(".js") || path.endsWith(".css") || path.endsWith(".json");
                 return new WebResourceResponse(mime(path), text ? "utf-8" : null, getAssets().open(path.substring(1)));
@@ -195,7 +297,7 @@ public class MainActivity extends Activity {
         return "application/octet-stream";
     }
 
-    private static WebResourceResponse remote(String url) throws IOException {
+    private static WebResourceResponse remote(String url, String type) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(60000);
@@ -207,7 +309,7 @@ public class MainActivity extends Activity {
         }
         Map<String, String> headers = new HashMap<>();
         headers.put("Cache-Control", "no-store");
-        return new WebResourceResponse("application/zip", null, 200, "OK", headers, c.getInputStream());
+        return new WebResourceResponse(type, type.endsWith("json") ? "utf-8" : null, 200, "OK", headers, c.getInputStream());
     }
 
     /** One board request: a hidden WebView and the result it hands back to the waiting thread. */
